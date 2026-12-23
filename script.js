@@ -284,7 +284,9 @@ class HospitalEnvironment {
       { x: 364, y: 452, w: 36, h: 72, type: 'cabinet', label: 'Security Lockers' },
       // Electrical Generator Room
       { x: 632, y: 522, w: 128, h: 76, type: 'generator', label: 'Main Generator' },
-      { x: 592, y: 436, w: 36, h: 52, type: 'breaker', label: 'Breaker Panel' },
+      { x: 592, y: 436, w: 36, h: 52, type: 'breaker', label: 'Electrical Control Panel' },
+      { x: 740, y: 436, w: 58, h: 24, type: 'cable_conduit', label: 'Damaged Cable Conduit' },
+      { x: 778, y: 524, w: 34, h: 66, type: 'battery_bank', label: 'Backup Battery Bank' },
       // Basement
       { x: 984, y: 566, w: 66, h: 106, type: 'stairs', label: 'Basement Stairwell' },
       { x: 856, y: 462, w: 44, h: 44, type: 'crate', label: 'Supply Crate' },
@@ -326,7 +328,7 @@ class HospitalEnvironment {
     return colliders;
   }
 
-  render(ctx, level, elapsed, flickerIntensity, unlockedDoors = new Set()) {
+  render(ctx, level, elapsed, flickerIntensity, unlockedDoors = new Set(), powerRestored = false) {
     const lockedSet = new Set(level.lockedDoors || []);
 
     // 1. Zone Floors & Subtle Tile Grids
@@ -398,12 +400,17 @@ class HospitalEnvironment {
     }
     ctx.restore();
 
-    // 6. Emergency Red Beacon Glows
+    // 6. Emergency Beacons (Red Lockdown -> Clinical Green when Power Restored)
     const pulse = 0.35 + 0.35 * Math.sin(elapsed * 3.2);
     for (const beacon of this.emergencyBeacons) {
       const grad = ctx.createRadialGradient(beacon.x, beacon.y, 2, beacon.x, beacon.y, 68);
-      grad.addColorStop(0, `rgba(255, 54, 66, ${0.28 * pulse})`);
-      grad.addColorStop(1, 'rgba(255, 54, 66, 0)');
+      if (powerRestored) {
+        grad.addColorStop(0, 'rgba(107, 212, 182, 0.24)');
+        grad.addColorStop(1, 'rgba(107, 212, 182, 0)');
+      } else {
+        grad.addColorStop(0, `rgba(255, 54, 66, ${0.28 * pulse})`);
+        grad.addColorStop(1, 'rgba(255, 54, 66, 0)');
+      }
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(beacon.x, beacon.y, 68, 0, Math.PI * 2);
@@ -1261,12 +1268,42 @@ class InteractionSystem {
 
   _createInitialState() {
     return {
-      fuseBoxRepaired: false,
+      fuseInstalled: false,
+      cableRepaired: false,
+      batteryConnected: false,
+      generatorOnline: false,
       powerRestored: false,
       lightsOn: false,
       puzzleSolved: false,
       unlockedDoors: new Set(),
     };
+  }
+
+  getPowerPercentage() {
+    let pct = 0;
+    if (this.state.fuseInstalled) pct += 20;
+    if (this.state.cableRepaired) pct += 20;
+    if (this.state.batteryConnected) pct += 20;
+    if (this.state.generatorOnline) pct += 20;
+    if (this.state.powerRestored) pct += 20;
+    return pct;
+  }
+
+  getNextObjective(levelName) {
+    const pct = this.getPowerPercentage();
+    if (!this.state.fuseInstalled || !this.state.cableRepaired || !this.state.batteryConnected) {
+      return `Restore Electricity (${pct}%) — Install Fuse, Repair Cable & Connect Battery in Generator Room`;
+    }
+    if (!this.state.generatorOnline) {
+      return `Restore Electricity (${pct}%) — Activate the Main Generator`;
+    }
+    if (!this.state.powerRestored) {
+      return `Restore Electricity (${pct}%) — Flip the Power Activation Switch in the Main Corridor`;
+    }
+    if (!this.state.puzzleSolved) {
+      return `Power 100% Online — Authorize the Security Terminal in Security Room`;
+    }
+    return `Power 100% Online — Unlock the Final Exit in ${levelName}`;
   }
 
   loadLevel(level) {
@@ -1325,8 +1362,8 @@ class InteractionSystem {
         w: 22,
         h: 14,
         range: 54,
-        label: 'Corridor Breaker Switch',
-        prompt: 'Press E to flip switch.',
+        label: 'Power Activation Switch',
+        prompt: 'Press E to activate main power.',
       },
       {
         id: 'locker-security',
@@ -1396,8 +1433,30 @@ class InteractionSystem {
         w: 36,
         h: 52,
         range: 64,
-        label: 'Breaker Fuse Box',
-        prompt: 'Press E to replace fuses.',
+        label: 'Electrical Control Panel',
+        prompt: 'Press E to install fuses.',
+      },
+      {
+        id: 'cable-conduit',
+        type: 'cable_conduit',
+        x: 740,
+        y: 436,
+        w: 58,
+        h: 24,
+        range: 64,
+        label: 'Damaged Cable Conduit',
+        prompt: 'Press E to repair cable.',
+      },
+      {
+        id: 'battery-bank',
+        type: 'battery_bank',
+        x: 778,
+        y: 524,
+        w: 34,
+        h: 66,
+        range: 64,
+        label: 'Backup Battery Bank',
+        prompt: 'Press E to connect battery.',
       },
       {
         id: 'generator-main',
@@ -1537,26 +1596,30 @@ class InteractionSystem {
         break;
 
       case 'switch':
-        if (!this.state.powerRestored) {
+        if (!this.state.generatorOnline) {
           this.sound.playBeatCue();
-          onToast('Power supply unavailable.', 'warning');
-        } else if (this.state.lightsOn) {
-          this.state.lightsOn = false;
-          onToast('Corridor lights switched off.');
+          onToast('Power supply unavailable. Activate Main Generator first.', 'warning');
+        } else if (this.state.powerRestored) {
+          this.state.lightsOn = !this.state.lightsOn;
+          this.sound.playConfirmCue();
+          onToast(this.state.lightsOn ? 'Hospital lights ON.' : 'Hospital lights dimmed.');
           onStateChanged?.();
         } else {
           this.puzzles.open(
             {
               type: 'circuit',
               levelId,
-              tag: 'ELECTRICAL CIRCUIT RESTORATION',
-              title: 'CORRIDOR BREAKER GRID',
-              instructions: 'Click circuit nodes to rotate them and connect the top-left source to the bottom-right output.',
+              tag: 'POWER ACTIVATION SWITCH',
+              title: 'HOSPITAL GRID CIRCUIT',
+              instructions: 'Connect the top-left power source to the bottom-right grid output to restore 100% hospital electricity.',
             },
             () => {
+              this.state.powerRestored = true;
               this.state.lightsOn = true;
               this.state.unlockedDoors.add('door-operating');
-              onToast('Circuit restored — Corridor lights ON & Operating Room unlocked!', 'success');
+              this.state.unlockedDoors.add('door-security');
+              this.state.unlockedDoors.add('door-basement');
+              onToast('100% POWER RESTORED! Hospital lights ON & electronic doors unlocked!', 'success');
               onStateChanged?.();
             }
           );
@@ -1564,38 +1627,63 @@ class InteractionSystem {
         break;
 
       case 'fuse_box':
-        if (this.state.fuseBoxRepaired) {
-          onToast('Fuse box already balanced.', 'success');
+        if (this.state.fuseInstalled) {
+          onToast('Fuses already installed (20% complete).', 'success');
         } else if (!this.inventory.hasItem('generator_fuse')) {
           this.sound.playBeatCue();
-          onToast('Fuse box blown. Find the Generator Fuse.', 'warning');
+          onToast('Electrical Control Panel missing fuse. Find the Generator Fuse.', 'warning');
         } else {
           this.puzzles.open(
             {
               type: 'fuse_box',
               levelId,
-              tag: 'FUSE REPLACEMENT PUZZLE',
-              title: 'BREAKER FUSE PANEL',
+              tag: 'ELECTRICAL CONTROL PANEL',
+              title: 'FUSE INSTALLATION PUZZLE',
               instructions: 'Click each fuse slot to cycle its amperage until every slot matches its required rating, then click TEST FUSE LOAD.',
             },
             () => {
-              this.state.fuseBoxRepaired = true;
-              onToast('Fuse box repaired! Activate the Main Generator.', 'success');
+              this.state.fuseInstalled = true;
+              onToast(`Fuses installed! Power restoration: ${this.getPowerPercentage()}%`, 'success');
               onStateChanged?.();
             }
           );
         }
         break;
 
+      case 'cable_conduit':
+        if (this.state.cableRepaired) {
+          onToast('Electrical cable conduit already repaired.', 'success');
+        } else if (!this.inventory.hasItem('electrical_cable')) {
+          this.sound.playBeatCue();
+          onToast('Damaged conduit — Find the Electrical Cable in Basement.', 'warning');
+        } else {
+          this.state.cableRepaired = true;
+          this.sound.playConfirmCue();
+          onToast(`Electrical cable repaired! Power restoration: ${this.getPowerPercentage()}%`, 'success');
+          onStateChanged?.();
+        }
+        break;
+
+      case 'battery_bank':
+        if (this.state.batteryConnected) {
+          onToast('Backup battery already connected.', 'success');
+        } else if (!this.inventory.hasItem('battery')) {
+          this.sound.playBeatCue();
+          onToast('Backup rack empty — Find the Battery in Patient Rooms.', 'warning');
+        } else {
+          this.state.batteryConnected = true;
+          this.sound.playConfirmCue();
+          onToast(`Battery connected! Power restoration: ${this.getPowerPercentage()}%`, 'success');
+          onStateChanged?.();
+        }
+        break;
+
       case 'generator':
-        if (this.state.powerRestored) {
-          onToast('Generator is already running smoothly.', 'success');
-        } else if (!this.inventory.hasItem('generator_fuse') || !this.inventory.hasItem('electrical_cable')) {
+        if (this.state.generatorOnline) {
+          onToast('Main Generator is online. Flip the Power Activation Switch in the corridor.', 'success');
+        } else if (!this.state.fuseInstalled || !this.state.cableRepaired || !this.state.batteryConnected) {
           this.sound.playBeatCue();
-          onToast('Generator requires repair. (Needs Fuse & Electrical Cable)', 'warning');
-        } else if (!this.state.fuseBoxRepaired) {
-          this.sound.playBeatCue();
-          onToast('Replace the blown fuses in the Breaker Fuse Box first.', 'warning');
+          onToast('Generator requires repair: Install Fuse, Repair Cable & Connect Battery.', 'warning');
         } else {
           this.puzzles.open(
             {
@@ -1606,9 +1694,8 @@ class InteractionSystem {
               instructions: 'Engage the generator startup switches in exact numerical order (1 → 2 → 3...).',
             },
             () => {
-              this.state.powerRestored = true;
-              this.state.unlockedDoors.add('door-basement');
-              onToast('Auxiliary power restored! Basement access unlocked.', 'success');
+              this.state.generatorOnline = true;
+              onToast(`Generator online (${this.getPowerPercentage()}%)! Flip Power Activation Switch in Main Corridor.`, 'success');
               onStateChanged?.();
             }
           );
@@ -2114,7 +2201,14 @@ class AtmosphereRenderer {
 
     // 2. Detailed 10-Zone Hospital Map (Gameplay) or Menu Perspective Corridor
     if (isGameplay && hospital) {
-      hospital.render(ctx, level, this.elapsed, this.flickerIntensity, interaction?.state.unlockedDoors);
+      hospital.render(
+        ctx,
+        level,
+        this.elapsed,
+        this.flickerIntensity,
+        interaction?.state.unlockedDoors,
+        interaction?.state.powerRestored
+      );
     } else {
       this._renderMenuCorridor(ctx, level);
     }
@@ -2222,7 +2316,7 @@ class AtmosphereRenderer {
     lCtx.clearRect(0, 0, this.width, this.height);
 
     lCtx.globalCompositeOperation = 'source-over';
-    const darknessAlpha = isGameplay ? (lightsOn ? 0.38 : 0.8) : 0.76;
+    const darknessAlpha = isGameplay ? (lightsOn ? 0.24 : 0.8) : 0.76;
     lCtx.fillStyle = `rgba(4, 6, 8, ${darknessAlpha})`;
     lCtx.fillRect(0, 0, this.width, this.height);
 
@@ -2320,7 +2414,9 @@ class LockedWardEngine {
       gameplayObjective: document.getElementById('gameplay-objective'),
       gameplayObjectiveText: document.getElementById('gameplay-objective-text'),
       hudInventory: document.getElementById('hud-inventory'),
+      invPowerWrap: document.getElementById('inv-power-wrap'),
       invPower: document.getElementById('inv-power'),
+      powerProgressFill: document.getElementById('power-progress-fill'),
       invCount: document.getElementById('inv-count'),
       invPuzzle: document.getElementById('inv-puzzle'),
       btnToggleInventory: document.getElementById('btn-toggle-inventory'),
@@ -2644,10 +2740,18 @@ class LockedWardEngine {
 
   _syncInventoryHUD() {
     const st = this.interaction.state;
+    const pct = this.interaction.getPowerPercentage();
+    this.container?.classList.toggle('power-online', st.powerRestored);
+
     if (this._ui.invPower) {
-      this._ui.invPower.textContent = st.powerRestored ? 'POWER: ONLINE' : 'POWER: OFFLINE';
-      this._ui.invPower.classList.toggle('is-off', !st.powerRestored);
-      this._ui.invPower.classList.toggle('is-ready', st.powerRestored);
+      this._ui.invPower.textContent = st.powerRestored ? 'POWER: 100% ON' : `POWER: ${pct}%`;
+    }
+    if (this._ui.powerProgressFill) {
+      this._ui.powerProgressFill.style.width = `${pct}%`;
+    }
+    if (this._ui.invPowerWrap) {
+      this._ui.invPowerWrap.classList.toggle('is-off', !st.powerRestored && pct === 0);
+      this._ui.invPowerWrap.classList.toggle('is-ready', st.powerRestored);
     }
     if (this._ui.invCount) {
       const count = this.inventory.getCount();
@@ -2760,7 +2864,7 @@ class LockedWardEngine {
           ? `${this.interaction.nearest.label} — ${this.interaction.nearest.prompt}`
           : this.player.isBlockedByLocked
             ? 'DOOR LOCKED — Find the Access Card or restore power'
-            : `Explore ${currentLevel.name} • Restore auxiliary power & unlock the sector door`;
+            : this.interaction.getNextObjective(currentLevel.name);
       }
     }
 

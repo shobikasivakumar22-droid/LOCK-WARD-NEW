@@ -291,9 +291,14 @@
       </div>
 
       <div id="hud-inventory" class="hud-inventory is-hidden" aria-label="Player Inventory">
-        <span id="inv-power" class="inv-pill is-off">POWER: OFFLINE</span>
+        <div id="inv-power-wrap" class="inv-pill power-pill is-off">
+          <span id="inv-power">POWER: 0%</span>
+          <span class="power-bar-track" aria-hidden="true">
+            <span id="power-progress-fill" class="power-bar-fill"></span>
+          </span>
+        </div>
         <span id="inv-count" class="inv-pill">ITEMS: 0 / 7</span>
-        <span id="inv-puzzle" class="inv-pill">RELAY: 0/3</span>
+        <span id="inv-puzzle" class="inv-pill">RELAY: LOCKED</span>
         <button type="button" id="btn-toggle-inventory" class="inv-pill inv-btn">INVENTORY (I)</button>
       </div>
 

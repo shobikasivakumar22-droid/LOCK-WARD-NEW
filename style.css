@@ -732,6 +732,47 @@ body {
   box-shadow: 0 0 10px rgba(75, 143, 126, 0.25);
 }
 
+.power-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.power-bar-track {
+  width: 48px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.power-bar-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #c9a959, #6bd4b6);
+  transition: width 0.35s ease;
+}
+
+/* When 100% Hospital Power is Restored */
+.game-container.power-online .emergency-light-left {
+  background: radial-gradient(circle at 8% 12%, rgba(107, 212, 182, 0.16) 0%, transparent 48%);
+  animation: none;
+  opacity: 0.7;
+}
+
+.game-container.power-online .emergency-light-right {
+  background: radial-gradient(circle at 92% 14%, rgba(107, 212, 182, 0.16) 0%, transparent 45%);
+  animation: none;
+  opacity: 0.7;
+}
+
+.game-container.power-online .status-dot {
+  background-color: #6bd4b6;
+  box-shadow: 0 0 10px #6bd4b6;
+  animation: none;
+}
+
 .inv-btn {
   pointer-events: auto;
   cursor: pointer;
