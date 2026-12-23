@@ -878,6 +878,101 @@ body {
   margin-top: 1.25rem;
 }
 
+/* Structured Tutorial Guide */
+.tutorial-guide {
+  position: absolute;
+  bottom: 5.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 13;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: min(680px, 90%);
+  padding: 0.48rem 1rem;
+  background: rgba(10, 15, 17, 0.9);
+  border: 1px solid var(--border-hospital);
+  border-left: 3px solid var(--hospital-green-glow);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: clamp(0.64rem, 0.86vw, 0.78rem);
+  color: var(--white-subtle);
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.tutorial-guide.is-hidden {
+  opacity: 0;
+}
+
+.tutorial-tag {
+  color: #6bd4b6;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+/* Level Completion Screen */
+.level-complete-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(4, 6, 8, 0.88);
+  backdrop-filter: blur(7px);
+  opacity: 1;
+  transition: opacity 0.28s ease;
+}
+
+.level-complete-modal.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.level-complete-card {
+  width: min(460px, 92%);
+  padding: 1.85rem;
+  text-align: center;
+  background: #101518;
+  border: 1px solid var(--border-hospital);
+  border-top: 2px solid #6bd4b6;
+  border-radius: 4px;
+  box-shadow: 0 28px 75px rgba(0, 0, 0, 0.94), 0 0 35px rgba(75, 143, 126, 0.22);
+}
+
+.lc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin: 1.25rem 0;
+}
+
+.lc-stat {
+  padding: 0.7rem 0.4rem;
+  background: rgba(8, 11, 13, 0.9);
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+}
+
+.lc-stat-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  color: var(--white-muted);
+  margin-bottom: 0.25rem;
+}
+
+.lc-stat-value {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  color: #6bd4b6;
+}
+
 .objective-tag {
   color: #f3b5b9;
   letter-spacing: 0.12em;

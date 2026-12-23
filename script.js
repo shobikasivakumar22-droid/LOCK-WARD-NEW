@@ -578,22 +578,22 @@ const LEVEL_BLUEPRINTS = [
   {
     id: 1,
     code: 'SECTOR-01',
-    name: 'Admission Wing',
-    ward: 'WARD 01 // INTAKE & RECEPTION',
+    name: 'Emergency Ward',
+    ward: 'WARD 01 // EMERGENCY WARD',
     ambientColor: '#0c1816',
     accentColor: '#2b5e52',
     flickerRate: 0.08,
     dustCount: 28,
-    brief: 'Flooded reception desk, shattered triage glass, and the rusted intake gate.',
-    spawn: { x: 136, y: 200 },
-    lockedDoors: ['door-operating', 'door-security', 'door-generator', 'door-basement', 'door-exit'],
+    brief: 'Explore the Emergency Ward, find the Hospital Key & Fuse, unlock Maintenance, and restore the first power connection.',
+    spawn: { x: 110, y: 555 },
+    lockedDoors: ['door-generator', 'door-operating', 'door-basement', 'door-exit'],
     enemyConfig: {
-      patrolSpeed: 110,
-      chaseSpeed: 150,
-      detectRange: 165,
+      patrolSpeed: 105,
+      chaseSpeed: 145,
+      detectRange: 155,
       waypoints: [
-        { x: 320, y: 360 },
-        { x: 880, y: 360 },
+        { x: 420, y: 360 },
+        { x: 900, y: 360 },
       ],
     },
   },
@@ -1462,11 +1462,11 @@ class InteractionSystem {
         id: 'pickup-hospital-key',
         type: 'keycard',
         itemId: 'hospital_key',
-        x: 164,
-        y: 58,
+        x: 218,
+        y: 534,
         w: 24,
         h: 16,
-        range: 62,
+        range: 64,
         label: 'Hospital Key',
         prompt: 'Press E to take Hospital Key.',
         collected: this.inventory.hasItem('hospital_key'),
@@ -1600,6 +1600,22 @@ class InteractionSystem {
         prompt: 'Press E to inspect generator.',
       },
       {
+        id: 'doc-emergency',
+        type: 'document',
+        x: 136,
+        y: 624,
+        w: 26,
+        h: 22,
+        range: 64,
+        label: 'Emergency Intake Note',
+        prompt: 'Press E to read note.',
+        docTitle: 'EMERGENCY WARD — NURSE NOTE',
+        docBody:
+          '02:04 AM — The main breakers tripped and locked the Maintenance Room.\n\n' +
+          'I left the Hospital Key on the gurney side table, and maintenance stored a spare Electrical Fuse in the Security Locker down the hall.\n\n' +
+          'Restore the first power connection so we can open the next wing.',
+      },
+      {
         id: 'doc-incident',
         type: 'document',
         x: 560,
@@ -1726,6 +1742,38 @@ class InteractionSystem {
         break;
 
       case 'switch':
+        if (levelId === 1) {
+          if (!this.state.fuseInstalled) {
+            this.sound.playBeatCue();
+            onToast('Power supply unavailable. Install the Electrical Fuse in Maintenance first.', 'warning');
+          } else if (this.state.powerRestored) {
+            this.state.lightsOn = !this.state.lightsOn;
+            this.sound.playConfirmCue();
+            onToast(this.state.lightsOn ? 'Hospital lights ON.' : 'Hospital lights dimmed.');
+            onStateChanged?.();
+          } else {
+            this.puzzles.open(
+              {
+                type: 'circuit',
+                levelId,
+                tag: 'FIRST POWER CONNECTION',
+                title: 'EMERGENCY GRID CIRCUIT',
+                instructions: 'Rotate the nodes to connect the top-left power source to the bottom-right output.',
+              },
+              () => {
+                this.state.cableRepaired = true;
+                this.state.batteryConnected = true;
+                this.state.generatorOnline = true;
+                this.state.powerRestored = true;
+                this.state.lightsOn = true;
+                onToast('First power connection restored! Now unlock the Next Section door.', 'success');
+                onStateChanged?.();
+              }
+            );
+          }
+          break;
+        }
+
         if (!this.state.generatorOnline) {
           this.sound.playBeatCue();
           onToast('Power supply unavailable. Activate Main Generator first.', 'warning');
@@ -1891,25 +1939,40 @@ class InteractionSystem {
               }
             );
           }
-        } else if (item.id === 'door-entrance') {
+        } else if (item.id === 'door-entrance' || (levelId === 1 && item.id === 'door-generator')) {
           if (!this.inventory.hasItem('hospital_key') && !this.inventory.hasItem('security_card')) {
             this.sound.playBeatCue();
-            onToast('Door locked. Find the Hospital Key.', 'warning');
+            onToast('Door locked. Find the Hospital Key in the Emergency Ward.', 'warning');
           } else {
             this.puzzles.open(
               {
                 type: 'key_tumbler',
                 levelId,
                 tag: 'KEY-BASED DOOR UNLOCKING',
-                title: item.label.toUpperCase(),
+                title: levelId === 1 && item.id === 'door-generator' ? 'MAINTENANCE ROOM DOOR' : item.label.toUpperCase(),
                 instructions: 'Engage the lock pins in ascending order to unlock the door.',
               },
               () => {
                 this.state.unlockedDoors.add(item.id);
-                onToast(`${item.label} unlocked.`, 'success');
+                onToast(
+                  levelId === 1 && item.id === 'door-generator'
+                    ? 'Maintenance Room unlocked! Install the fuse at the Control Panel.'
+                    : `${item.label} unlocked.`,
+                  'success'
+                );
                 onStateChanged?.();
               }
             );
+          }
+        } else if (levelId === 1 && item.id === 'door-operating') {
+          if (!this.state.powerRestored) {
+            this.sound.playBeatCue();
+            onToast('Next section sealed — restore the first power connection first.', 'warning');
+          } else {
+            this.state.unlockedDoors.add(item.id);
+            this.sound.playConfirmCue();
+            onToast('Next section unlocked! Level 1 Complete!', 'success');
+            onStateChanged?.('level_complete');
           }
         } else if (!this.inventory.hasItem('security_card')) {
           this.sound.playBeatCue();
@@ -2826,6 +2889,8 @@ class LockedWardEngine {
     this.isDocumentOpen = false;
     this.isInventoryOpen = false;
     this.isPaused = false;
+    this.isLevelCompleteOpen = false;
+    this.hasMovedInLevel1 = false;
     this.playerHealth = 100;
     this.runTimeSeconds = 0;
     this.score = 0;
@@ -2861,6 +2926,17 @@ class LockedWardEngine {
       pauseModal: document.getElementById('pause-modal'),
       btnResumeGame: document.getElementById('btn-resume-game'),
       btnPauseMenu: document.getElementById('btn-pause-menu'),
+      tutorialGuide: document.getElementById('tutorial-guide'),
+      tutorialStepTag: document.getElementById('tutorial-step-tag'),
+      tutorialStepText: document.getElementById('tutorial-step-text'),
+      levelCompleteModal: document.getElementById('level-complete-modal'),
+      lcEyebrow: document.getElementById('lc-eyebrow'),
+      lcTitle: document.getElementById('lc-title'),
+      lcTime: document.getElementById('lc-time'),
+      lcScore: document.getElementById('lc-score'),
+      lcPower: document.getElementById('lc-power'),
+      btnNextLevel: document.getElementById('btn-next-level'),
+      btnLcMenu: document.getElementById('btn-lc-menu'),
       objectiveNotify: document.getElementById('objective-notify'),
       objectiveNotifyText: document.getElementById('objective-notify-text'),
       gameplayObjective: document.getElementById('gameplay-objective'),
@@ -3024,6 +3100,11 @@ class LockedWardEngine {
       this.togglePause(false);
       this.showScreen('main-menu');
     });
+    this._ui.btnNextLevel?.addEventListener('click', () => this.advanceToNextLevel());
+    this._ui.btnLcMenu?.addEventListener('click', () => {
+      this.closeLevelComplete();
+      this.showScreen('main-menu');
+    });
 
     window.addEventListener('keydown', (event) => {
       if (event.code === 'KeyE' && this.activeScreen === 'gameplay' && !event.repeat) {
@@ -3037,9 +3118,12 @@ class LockedWardEngine {
               this.addScore(100);
               this._pulseInventoryPill();
             },
-            () => {
+            (reason) => {
               this.addScore(250);
               this._syncInventoryHUD();
+              if (reason === 'level_complete') {
+                this.showLevelComplete();
+              }
             }
           );
           this._syncInventoryHUD();
@@ -3207,6 +3291,77 @@ class LockedWardEngine {
     }, 3600);
   }
 
+  showLevelComplete() {
+    if (!this._ui.levelCompleteModal) return;
+    this.isLevelCompleteOpen = true;
+    const level = this.levels.getCurrentLevel();
+    const mins = String(Math.floor(this.runTimeSeconds / 60)).padStart(2, '0');
+    const secs = String(Math.floor(this.runTimeSeconds % 60)).padStart(2, '0');
+    this.addScore(500);
+
+    if (this._ui.lcEyebrow) this._ui.lcEyebrow.textContent = `${level.code} CLEARED // POWER RESTORED`;
+    if (this._ui.lcTitle) this._ui.lcTitle.textContent = `${level.name.toUpperCase()} COMPLETE`;
+    if (this._ui.lcTime) this._ui.lcTime.textContent = `${mins}:${secs}`;
+    if (this._ui.lcScore) this._ui.lcScore.textContent = String(this.score).padStart(4, '0');
+    if (this._ui.lcPower) this._ui.lcPower.textContent = `${this.interaction.getPowerPercentage()}%`;
+
+    this._ui.levelCompleteModal.hidden = false;
+    requestAnimationFrame(() => this._ui.levelCompleteModal.classList.remove('is-hidden'));
+  }
+
+  closeLevelComplete() {
+    if (!this._ui.levelCompleteModal) return;
+    this.isLevelCompleteOpen = false;
+    this._ui.levelCompleteModal.classList.add('is-hidden');
+    setTimeout(() => {
+      if (!this.isLevelCompleteOpen) this._ui.levelCompleteModal.hidden = true;
+    }, 240);
+  }
+
+  advanceToNextLevel() {
+    this.closeLevelComplete();
+    const nextIdx = (this.levels.currentIndex + 1) % this.levels.getCount();
+    this.levels.selectLevel(nextIdx);
+    this.launchGameplay();
+  }
+
+  _updateLevel1Tutorial() {
+    const isLevel1 = this.levels.getCurrentLevel().id === 1 && this.activeScreen === 'gameplay';
+    if (!this._ui.tutorialGuide) return;
+    this._ui.tutorialGuide.classList.toggle('is-hidden', !isLevel1);
+    if (!isLevel1) return;
+
+    const st = this.interaction.state;
+    let step = 1;
+    let text = 'Use WASD or Arrow Keys to move and explore the Emergency Ward.';
+
+    if (!this.hasMovedInLevel1) {
+      step = 2;
+      text = 'Move with WASD or Arrow Keys (hold SHIFT to sprint) to explore the Emergency Ward.';
+    } else if (!this.inventory.hasItem('hospital_key')) {
+      step = 3;
+      text = 'Approach the glowing Hospital Key in the Emergency Ward and press E to collect it.';
+    } else if (!this.inventory.hasItem('generator_fuse')) {
+      step = 4;
+      text = 'Explore the Security Room down the hall and press E at the Locker to find the Electrical Fuse.';
+    } else if (!st.unlockedDoors.has('door-generator')) {
+      step = 5;
+      text = 'Approach the Maintenance Room door (Generator Room) and press E to unlock it with the Hospital Key.';
+    } else if (!st.fuseInstalled) {
+      step = 6;
+      text = 'Press E at the Electrical Control Panel inside Maintenance to solve the Fuse Puzzle.';
+    } else if (!st.powerRestored) {
+      step = 7;
+      text = 'Press E at the Power Activation Switch in the Main Corridor to restore the first power connection.';
+    } else {
+      step = 8;
+      text = 'Power restored! Approach the Operating Room door (Next Section) and press E to unlock it.';
+    }
+
+    if (this._ui.tutorialStepTag) this._ui.tutorialStepTag.textContent = `TUTORIAL ${step}/8`;
+    if (this._ui.tutorialStepText) this._ui.tutorialStepText.textContent = text;
+  }
+
   launchGameplay() {
     this._clearIntroTimers();
     this._flashTransition();
@@ -3215,6 +3370,8 @@ class LockedWardEngine {
     this.atmosphere.triggerShake(3.5, 0.22);
     const level = this.levels.getCurrentLevel();
     this.player.setPosition(level.spawn.x, level.spawn.y);
+    this.hasMovedInLevel1 = false;
+    this.closeLevelComplete();
     this.playerHealth = 100;
     this.runTimeSeconds = 0;
     this.score = this.inventory.getCount() * 100;
@@ -3225,6 +3382,7 @@ class LockedWardEngine {
     this.horrorEvents.reset();
     this._syncLevelUI();
     this._syncInventoryHUD();
+    this._updateLevel1Tutorial();
     this.showScreen('gameplay');
     this._notifyObjectiveChange(this.interaction.getNextObjective(level.name));
   }
@@ -3390,8 +3548,10 @@ class LockedWardEngine {
     this._ui.btnPauseGame?.classList.toggle('is-hidden', !inGameplay);
     if (inGameplay) {
       this.canvas.focus();
-    } else {
+    if (!inGameplay) {
       this.togglePause(false);
+      this.closeLevelComplete();
+      this._ui.tutorialGuide?.classList.add('is-hidden');
     }
   }
 
@@ -3446,7 +3606,8 @@ class LockedWardEngine {
 
     if (isGameplay) {
       const colliders = this.hospital.getColliders(currentLevel, this.interaction.state.unlockedDoors);
-      const modalOpen = this.isDocumentOpen || this.isInventoryOpen || this.puzzles.isOpen || this.isPaused;
+      const modalOpen =
+        this.isDocumentOpen || this.isInventoryOpen || this.puzzles.isOpen || this.isPaused || this.isLevelCompleteOpen;
       if (!modalOpen) {
         this.runTimeSeconds += dt;
         if (this._ui.hudTimer) {
@@ -3459,6 +3620,10 @@ class LockedWardEngine {
           width: GAME_CONFIG.logicalWidth,
           height: GAME_CONFIG.logicalHeight,
         });
+        if (!this.hasMovedInLevel1 && Math.hypot(this.player.x - currentLevel.spawn.x, this.player.y - currentLevel.spawn.y) > 40) {
+          this.hasMovedInLevel1 = true;
+        }
+        this._updateLevel1Tutorial();
         this.enemy.update(dt, this.player, colliders, {
           onAlertChange: () => this._syncInventoryHUD(),
           onCaught: () => {
