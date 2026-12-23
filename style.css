@@ -1063,6 +1063,52 @@ body {
   color: #c5f2e4;
 }
 
+/* Lose State / MISSION FAILED Screen */
+.game-over-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 23;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: radial-gradient(circle at 50% 35%, rgba(184, 29, 38, 0.25) 0%, rgba(4, 6, 8, 0.95) 72%);
+  backdrop-filter: blur(8px);
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+
+.game-over-modal.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.game-over-card {
+  width: min(460px, 92%);
+  padding: 1.85rem;
+  text-align: center;
+  background: #120d0e;
+  border: 1px solid var(--border-red);
+  border-top: 3px solid var(--emergency-red-glow);
+  border-radius: 5px;
+  box-shadow: 0 30px 85px rgba(0, 0, 0, 0.95), 0 0 45px rgba(255, 54, 66, 0.24);
+}
+
+.lose-emblem {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--emergency-red);
+  border-radius: 50%;
+  box-shadow: 0 0 22px rgba(255, 54, 66, 0.65);
+}
+
 .objective-tag {
   color: #f3b5b9;
   letter-spacing: 0.12em;

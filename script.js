@@ -3403,6 +3403,8 @@ class LockedWardEngine {
     this.horrorEvents = new HorrorEventSystem(this.sound, this.atmosphere);
 
     this.activeScreen = 'main-menu';
+    this.gameState = 'MENU'; // 'MENU' | 'INTRO' | 'PLAYING' | 'PAUSED' | 'LEVEL_COMPLETE' | 'WIN' | 'LOSE'
+    this.completedLevels = new Set();
     this.introTimers = [];
     this.toastTimer = null;
     this.objectiveTimer = null;
@@ -3412,6 +3414,7 @@ class LockedWardEngine {
     this.isPaused = false;
     this.isLevelCompleteOpen = false;
     this.isGameCompletedOpen = false;
+    this.isGameOverOpen = false;
     this.hasMovedInLevel1 = false;
     this.playerHealth = 100;
     this.runTimeSeconds = 0;
@@ -3466,6 +3469,14 @@ class LockedWardEngine {
       gcScore: document.getElementById('gc-score'),
       btnRestartGame: document.getElementById('btn-restart-game'),
       btnGcMenu: document.getElementById('btn-gc-menu'),
+      gameOverModal: document.getElementById('game-over-modal'),
+      goReason: document.getElementById('go-reason'),
+      goSector: document.getElementById('go-sector'),
+      goScore: document.getElementById('go-score'),
+      goTime: document.getElementById('go-time'),
+      btnRetryLevel: document.getElementById('btn-retry-level'),
+      btnGoRestart: document.getElementById('btn-go-restart'),
+      btnGoMenu: document.getElementById('btn-go-menu'),
       objectiveNotify: document.getElementById('objective-notify'),
       objectiveNotifyText: document.getElementById('objective-notify-text'),
       gameplayObjective: document.getElementById('gameplay-objective'),
@@ -3589,8 +3600,9 @@ class LockedWardEngine {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'level-card';
+      const clearedTag = this.completedLevels?.has(level.id) ? ' ✓ CLEARED' : '';
       card.innerHTML = `
-        <span class="level-card-code">${level.code}</span>
+        <span class="level-card-code">${level.code}${clearedTag}</span>
         <span class="level-card-name">${level.name}</span>
         <span class="level-card-brief">${level.brief}</span>
       `;
@@ -3637,6 +3649,12 @@ class LockedWardEngine {
     this._ui.btnRestartGame?.addEventListener('click', () => this.restartFullGame());
     this._ui.btnGcMenu?.addEventListener('click', () => {
       this.closeGameCompleted();
+      this.showScreen('main-menu');
+    });
+    this._ui.btnRetryLevel?.addEventListener('click', () => this.retryCurrentLevel());
+    this._ui.btnGoRestart?.addEventListener('click', () => this.restartFullGame());
+    this._ui.btnGoMenu?.addEventListener('click', () => {
+      this.closeGameOver();
       this.showScreen('main-menu');
     });
 
@@ -3804,9 +3822,13 @@ class LockedWardEngine {
     if (!this._ui.pauseModal) return;
     this.isPaused = typeof forceState === 'boolean' ? forceState : !this.isPaused;
     if (this.isPaused) {
+      this.gameState = 'PAUSED';
       this._ui.pauseModal.hidden = false;
       requestAnimationFrame(() => this._ui.pauseModal.classList.remove('is-hidden'));
     } else {
+      if (this.activeScreen === 'gameplay' && !this.isLevelCompleteOpen && !this.isGameCompletedOpen && !this.isGameOverOpen) {
+        this.gameState = 'PLAYING';
+      }
       this._ui.pauseModal.classList.add('is-hidden');
       setTimeout(() => {
         if (!this.isPaused) this._ui.pauseModal.hidden = true;
@@ -3831,7 +3853,10 @@ class LockedWardEngine {
   showLevelComplete() {
     if (!this._ui.levelCompleteModal) return;
     this.isLevelCompleteOpen = true;
+    this.gameState = 'LEVEL_COMPLETE';
     const level = this.levels.getCurrentLevel();
+    this.completedLevels.add(level.id);
+    this._buildLevelGrid();
     const mins = String(Math.floor(this.runTimeSeconds / 60)).padStart(2, '0');
     const secs = String(Math.floor(this.runTimeSeconds % 60)).padStart(2, '0');
     this.addScore(500);
@@ -3867,6 +3892,9 @@ class LockedWardEngine {
   showGameCompleted() {
     if (!this._ui.gameCompletedModal) return;
     this.isGameCompletedOpen = true;
+    this.gameState = 'WIN';
+    this.completedLevels.add(this.levels.getCurrentLevel().id);
+    this._buildLevelGrid();
     this.addScore(1000);
     const finalScore = this.totalScore + this.score;
     const finalTime = this.totalTimeSeconds + this.runTimeSeconds;
@@ -3890,10 +3918,50 @@ class LockedWardEngine {
     }, 280);
   }
 
+  triggerGameOver(reason = 'Your vitals dropped to zero inside the Locked Ward.') {
+    if (!this._ui.gameOverModal || this.isGameOverOpen) return;
+    this.isGameOverOpen = true;
+    this.gameState = 'LOSE';
+    this.puzzles.close();
+    this.closeDocumentModal();
+    this.toggleInventoryPanel(false);
+    this.sound.playWarningCue();
+
+    const level = this.levels.getCurrentLevel();
+    const mins = String(Math.floor(this.runTimeSeconds / 60)).padStart(2, '0');
+    const secs = String(Math.floor(this.runTimeSeconds % 60)).padStart(2, '0');
+
+    if (this._ui.goReason) this._ui.goReason.textContent = reason;
+    if (this._ui.goSector) this._ui.goSector.textContent = String(level.id).padStart(2, '0');
+    if (this._ui.goScore) this._ui.goScore.textContent = String(this.score).padStart(4, '0');
+    if (this._ui.goTime) this._ui.goTime.textContent = `${mins}:${secs}`;
+
+    this._flashTransition();
+    this._ui.gameOverModal.hidden = false;
+    requestAnimationFrame(() => this._ui.gameOverModal.classList.remove('is-hidden'));
+  }
+
+  closeGameOver() {
+    if (!this._ui.gameOverModal) return;
+    this.isGameOverOpen = false;
+    this._ui.gameOverModal.classList.add('is-hidden');
+    setTimeout(() => {
+      if (!this.isGameOverOpen) this._ui.gameOverModal.hidden = true;
+    }, 280);
+  }
+
+  retryCurrentLevel() {
+    this.closeGameOver();
+    this.launchGameplay();
+  }
+
   restartFullGame() {
     this.closeGameCompleted();
+    this.closeGameOver();
+    this.completedLevels.clear();
     this.inventory.collected.clear();
     this.inventory._saveSession();
+    this._buildLevelGrid();
     this.totalScore = 0;
     this.totalTimeSeconds = 0;
     this.levels.selectLevel(0);
@@ -3947,6 +4015,14 @@ class LockedWardEngine {
     this.player.setPosition(level.spawn.x, level.spawn.y);
     this.hasMovedInLevel1 = false;
     this.closeLevelComplete();
+    this.closeGameCompleted();
+    this.closeGameOver();
+    this.puzzles.close();
+    this.closeDocumentModal();
+    this.toggleInventoryPanel(false);
+    clearTimeout(this.toastTimer);
+    clearTimeout(this.objectiveTimer);
+    this.gameState = 'PLAYING';
     this.playerHealth = 100;
     this.runTimeSeconds = 0;
     this.score = this.inventory.getCount() * 100;
@@ -4125,10 +4201,14 @@ class LockedWardEngine {
     if (inGameplay) {
       this.canvas.focus();
     if (!inGameplay) {
+      this.gameState = screenName === 'intro' ? 'INTRO' : 'MENU';
       this.togglePause(false);
       this.closeLevelComplete();
       this.closeGameCompleted();
+      this.closeGameOver();
       this._ui.tutorialGuide?.classList.add('is-hidden');
+    } else {
+      this.gameState = 'PLAYING';
     }
   }
 
@@ -4189,7 +4269,8 @@ class LockedWardEngine {
         this.puzzles.isOpen ||
         this.isPaused ||
         this.isLevelCompleteOpen ||
-        this.isGameCompletedOpen;
+        this.isGameCompletedOpen ||
+        this.isGameOverOpen;
       if (!modalOpen) {
         this.runTimeSeconds += dt;
         if (this._ui.hudTimer) {
@@ -4214,11 +4295,11 @@ class LockedWardEngine {
             this.atmosphere.triggerShake(5, 0.35);
             this.playerHealth = Math.max(0, this.playerHealth - 25);
             if (this.playerHealth <= 0) {
-              this.playerHealth = 100;
-              this.showToast('CRITICAL VITALS — Returned to sector entry.', 'warning');
-            } else {
-              this.showToast('CONTAINMENT BREACH (-25% Vitals) — Returned to entry.', 'warning');
+              this._syncInventoryHUD();
+              this.triggerGameOver('Caught by the Hospital Warden — Vitals depleted.');
+              return;
             }
+            this.showToast('CONTAINMENT BREACH (-25% Vitals) — Returned to entry.', 'warning');
             this.player.setPosition(currentLevel.spawn.x, currentLevel.spawn.y);
             this._syncInventoryHUD();
           },
@@ -4226,12 +4307,11 @@ class LockedWardEngine {
         this.hazards.update(dt, this.player, this.interaction.state.powerRestored, (hazardLabel) => {
           this.playerHealth = Math.max(0, this.playerHealth - 20);
           if (this.playerHealth <= 0) {
-            this.playerHealth = 100;
-            this.player.setPosition(currentLevel.spawn.x, currentLevel.spawn.y);
-            this.showToast(`CRITICAL SHOCK (${hazardLabel}) — Returned to entry.`, 'warning');
-          } else {
-            this.showToast(`ELECTRICAL SHOCK: ${hazardLabel} (-20% Vitals)`, 'warning');
+            this._syncInventoryHUD();
+            this.triggerGameOver(`Fatal electrical shock from ${hazardLabel}.`);
+            return;
           }
+          this.showToast(`ELECTRICAL SHOCK: ${hazardLabel} (-20% Vitals)`, 'warning');
           this._syncInventoryHUD();
         });
         this.horrorEvents.update(dt, (msg) => this.showToast(msg));

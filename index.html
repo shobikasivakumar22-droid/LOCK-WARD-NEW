@@ -383,6 +383,37 @@
         </div>
       </div>
 
+      <!-- Lose State / MISSION FAILED Screen -->
+      <div id="game-over-modal" class="game-over-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="go-title" hidden>
+        <div class="game-over-card">
+          <div class="lose-emblem" aria-hidden="true">&#10005;</div>
+          <p class="panel-eyebrow">CRITICAL VITALS // CONTAINMENT FAILURE</p>
+          <h2 id="go-title" class="gc-title">MISSION FAILED</h2>
+          <p id="go-reason" class="gc-subtitle">Your vitals dropped to zero inside the Locked Ward.</p>
+
+          <div class="lc-stats">
+            <div class="lc-stat">
+              <span class="lc-stat-label">SECTOR</span>
+              <span id="go-sector" class="lc-stat-value">01</span>
+            </div>
+            <div class="lc-stat">
+              <span class="lc-stat-label">SCORE</span>
+              <span id="go-score" class="lc-stat-value">0000</span>
+            </div>
+            <div class="lc-stat">
+              <span class="lc-stat-label">TIME</span>
+              <span id="go-time" class="lc-stat-value">00:00</span>
+            </div>
+          </div>
+
+          <div class="pause-actions">
+            <button type="button" id="btn-retry-level" class="btn-action">RETRY LEVEL</button>
+            <button type="button" id="btn-go-restart" class="btn-back">RESTART CAMPAIGN</button>
+            <button type="button" id="btn-go-menu" class="btn-back">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Pause Overlay Modal -->
       <div id="pause-modal" class="pause-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
         <div class="pause-card">
