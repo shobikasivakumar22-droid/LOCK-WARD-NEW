@@ -673,22 +673,131 @@ body {
   50% { box-shadow: 0 4px 28px rgba(255, 54, 66, 0.72); }
 }
 
-/* Gameplay Objective Banner */
-.gameplay-objective {
-  position: absolute;
-  top: 2.85rem;
-  left: 1.2rem;
-  z-index: 12;
+/* Gameplay Objective Banner & Vitals Cluster */
+.hud-run-stats {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.48rem 0.85rem;
+  gap: 0.6rem;
+  transition: opacity 0.25s ease;
+}
+
+.hud-run-stats.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stat-chip {
+  padding: 0.18rem 0.5rem;
+  background: rgba(11, 14, 17, 0.86);
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  color: var(--white-subtle);
+  font-size: 0.7rem;
+}
+
+.btn-hud-pause {
+  pointer-events: auto;
+  appearance: none;
+  padding: 0.22rem 0.58rem;
+  background: rgba(110, 14, 20, 0.45);
+  border: 1px solid var(--border-red);
+  border-radius: 3px;
+  color: #f3b5b9;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-hud-pause:hover {
+  background: rgba(184, 29, 38, 0.75);
+  color: var(--white-subtle);
+  border-color: var(--emergency-red-glow);
+}
+
+.btn-hud-pause.is-hidden {
+  display: none;
+}
+
+.hud-vitals-cluster {
+  position: absolute;
+  top: 2.75rem;
+  left: 1.15rem;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.38rem;
+  max-width: min(460px, 52%);
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.hud-vitals-cluster.is-hidden {
+  opacity: 0;
+}
+
+.health-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.65rem;
+  background: rgba(11, 14, 17, 0.86);
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--white-subtle);
+}
+
+.health-icon {
+  color: #6bd4b6;
+  font-size: 0.85rem;
+  animation: health-beat 1.8s ease-in-out infinite;
+}
+
+.health-pill.is-low .health-icon {
+  color: var(--emergency-red-glow);
+  animation-duration: 0.75s;
+}
+
+@keyframes health-beat {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.18); }
+}
+
+.health-bar-track {
+  width: 78px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.health-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #3a8f7a, #6bd4b6);
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+.health-pill.is-low .health-bar-fill {
+  background: linear-gradient(90deg, #8f1d24, #ff3642);
+}
+
+.gameplay-objective {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.78rem;
   background: rgba(11, 14, 17, 0.84);
   border: 1px solid var(--border-hospital);
   border-left: 3px solid var(--emergency-red-glow);
   border-radius: 3px;
   font-family: var(--font-mono);
-  font-size: clamp(0.64rem, 0.85vw, 0.76rem);
+  font-size: clamp(0.6rem, 0.8vw, 0.72rem);
   color: var(--white-subtle);
   pointer-events: none;
   transition: opacity 0.3s ease, transform 0.3s ease;
@@ -697,6 +806,76 @@ body {
 .gameplay-objective.is-hidden {
   opacity: 0;
   transform: translateY(-6px);
+}
+
+/* Objective Update Notification Banner */
+.objective-notify {
+  position: absolute;
+  top: 4.5rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(0);
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.52rem 1.1rem;
+  background: rgba(12, 18, 20, 0.94);
+  border: 1px solid var(--hospital-green-glow);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: clamp(0.66rem, 0.88vw, 0.78rem);
+  color: var(--white-subtle);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.78), 0 0 18px rgba(75, 143, 126, 0.25);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.objective-notify.is-hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-10px);
+}
+
+.objective-notify-tag {
+  color: #6bd4b6;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+/* Pause Overlay Modal */
+.pause-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 6, 8, 0.84);
+  backdrop-filter: blur(6px);
+  opacity: 1;
+  transition: opacity 0.24s ease;
+}
+
+.pause-modal.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pause-card {
+  width: min(400px, 88%);
+  padding: 1.75rem;
+  text-align: center;
+  background: #101518;
+  border: 1px solid var(--border-hospital);
+  border-top: 2px solid var(--emergency-red-glow);
+  border-radius: 4px;
+  box-shadow: 0 24px 65px rgba(0, 0, 0, 0.92);
+}
+
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
 }
 
 .objective-tag {

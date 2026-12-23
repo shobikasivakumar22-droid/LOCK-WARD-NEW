@@ -2821,8 +2821,14 @@ class LockedWardEngine {
     this.activeScreen = 'main-menu';
     this.introTimers = [];
     this.toastTimer = null;
+    this.objectiveTimer = null;
+    this.lastObjectiveText = '';
     this.isDocumentOpen = false;
     this.isInventoryOpen = false;
+    this.isPaused = false;
+    this.playerHealth = 100;
+    this.runTimeSeconds = 0;
+    this.score = 0;
     this.lastFrameTime = 0;
     this.fpsAccumulator = 0;
     this.fpsFrames = 0;
@@ -2844,6 +2850,19 @@ class LockedWardEngine {
       fpsCounter: document.getElementById('hud-fps-counter'),
       hudBottom: document.getElementById('hud-bottom'),
       gameplaySectorBadge: document.getElementById('gameplay-sector-badge'),
+      hudVitalsCluster: document.getElementById('hud-vitals-cluster'),
+      hudHealthWrap: document.getElementById('hud-health-wrap'),
+      hudHealthText: document.getElementById('hud-health-text'),
+      healthBarFill: document.getElementById('health-bar-fill'),
+      hudRunStats: document.getElementById('hud-run-stats'),
+      hudTimer: document.getElementById('hud-timer'),
+      hudScore: document.getElementById('hud-score'),
+      btnPauseGame: document.getElementById('btn-pause-game'),
+      pauseModal: document.getElementById('pause-modal'),
+      btnResumeGame: document.getElementById('btn-resume-game'),
+      btnPauseMenu: document.getElementById('btn-pause-menu'),
+      objectiveNotify: document.getElementById('objective-notify'),
+      objectiveNotifyText: document.getElementById('objective-notify-text'),
       gameplayObjective: document.getElementById('gameplay-objective'),
       gameplayObjectiveText: document.getElementById('gameplay-objective-text'),
       hudInventory: document.getElementById('hud-inventory'),
@@ -2999,32 +3018,50 @@ class LockedWardEngine {
     this._ui.btnCloseDoc?.addEventListener('click', () => this.closeDocumentModal());
     this._ui.btnToggleInventory?.addEventListener('click', () => this.toggleInventoryPanel());
     this._ui.btnCloseInventory?.addEventListener('click', () => this.toggleInventoryPanel(false));
+    this._ui.btnPauseGame?.addEventListener('click', () => this.togglePause());
+    this._ui.btnResumeGame?.addEventListener('click', () => this.togglePause(false));
+    this._ui.btnPauseMenu?.addEventListener('click', () => {
+      this.togglePause(false);
+      this.showScreen('main-menu');
+    });
 
     window.addEventListener('keydown', (event) => {
       if (event.code === 'KeyE' && this.activeScreen === 'gameplay' && !event.repeat) {
         if (this.isDocumentOpen) {
           this.closeDocumentModal();
-        } else if (!this.isInventoryOpen && !this.puzzles.isOpen) {
+        } else if (!this.isInventoryOpen && !this.puzzles.isOpen && !this.isPaused) {
           this.interaction.interact(
             (msg, tone) => this.showToast(msg, tone),
             (title, body) => this.openDocumentModal(title, body),
-            () => this._pulseInventoryPill(),
-            () => this._syncInventoryHUD()
+            () => {
+              this.addScore(100);
+              this._pulseInventoryPill();
+            },
+            () => {
+              this.addScore(250);
+              this._syncInventoryHUD();
+            }
           );
           this._syncInventoryHUD();
         }
       } else if (event.code === 'KeyI' && this.activeScreen === 'gameplay' && !event.repeat) {
-        if (!this.isDocumentOpen && !this.puzzles.isOpen) {
+        if (!this.isDocumentOpen && !this.puzzles.isOpen && !this.isPaused) {
           this.toggleInventoryPanel();
         }
-      } else if (event.code === 'KeyH' && this.activeScreen === 'gameplay' && !event.repeat) {
+      } else if (event.code === 'KeyP' && this.activeScreen === 'gameplay' && !event.repeat) {
         if (!this.isDocumentOpen && !this.isInventoryOpen && !this.puzzles.isOpen) {
+          this.togglePause();
+        }
+      } else if (event.code === 'KeyH' && this.activeScreen === 'gameplay' && !event.repeat) {
+        if (!this.isDocumentOpen && !this.isInventoryOpen && !this.puzzles.isOpen && !this.isPaused) {
           this.toggleHide();
         }
       } else if (event.code === 'KeyF') {
         this.atmosphere.flashlightEnabled = !this.atmosphere.flashlightEnabled;
       } else if (event.code === 'Escape') {
-        if (this.puzzles.isOpen) {
+        if (this.isPaused) {
+          this.togglePause(false);
+        } else if (this.puzzles.isOpen) {
           this.puzzles.close();
         } else if (this.isDocumentOpen) {
           this.closeDocumentModal();
@@ -3135,6 +3172,41 @@ class LockedWardEngine {
     }
   }
 
+  addScore(points) {
+    this.score += points;
+    if (this._ui.hudScore) {
+      this._ui.hudScore.textContent = `★ ${String(this.score).padStart(4, '0')}`;
+    }
+  }
+
+  togglePause(forceState) {
+    if (!this._ui.pauseModal) return;
+    this.isPaused = typeof forceState === 'boolean' ? forceState : !this.isPaused;
+    if (this.isPaused) {
+      this._ui.pauseModal.hidden = false;
+      requestAnimationFrame(() => this._ui.pauseModal.classList.remove('is-hidden'));
+    } else {
+      this._ui.pauseModal.classList.add('is-hidden');
+      setTimeout(() => {
+        if (!this.isPaused) this._ui.pauseModal.hidden = true;
+      }, 240);
+    }
+  }
+
+  _notifyObjectiveChange(text) {
+    const el = this._ui.objectiveNotify;
+    if (!el || text === this.lastObjectiveText) return;
+    this.lastObjectiveText = text;
+    if (this._ui.objectiveNotifyText) {
+      this._ui.objectiveNotifyText.textContent = text;
+    }
+    clearTimeout(this.objectiveTimer);
+    el.classList.remove('is-hidden');
+    this.objectiveTimer = setTimeout(() => {
+      el.classList.add('is-hidden');
+    }, 3600);
+  }
+
   launchGameplay() {
     this._clearIntroTimers();
     this._flashTransition();
@@ -3143,12 +3215,18 @@ class LockedWardEngine {
     this.atmosphere.triggerShake(3.5, 0.22);
     const level = this.levels.getCurrentLevel();
     this.player.setPosition(level.spawn.x, level.spawn.y);
+    this.playerHealth = 100;
+    this.runTimeSeconds = 0;
+    this.score = this.inventory.getCount() * 100;
+    this.lastObjectiveText = '';
+    this.togglePause(false);
     this.interaction.loadLevel(level);
     this.enemy.loadLevel(level);
     this.horrorEvents.reset();
     this._syncLevelUI();
     this._syncInventoryHUD();
     this.showScreen('gameplay');
+    this._notifyObjectiveChange(this.interaction.getNextObjective(level.name));
   }
 
   showToast(message, tone = 'info') {
@@ -3224,6 +3302,19 @@ class LockedWardEngine {
     const pct = this.interaction.getPowerPercentage();
     this.container?.classList.toggle('power-online', st.powerRestored);
 
+    if (this._ui.hudHealthText) {
+      this._ui.hudHealthText.textContent = `${this.playerHealth}%`;
+    }
+    if (this._ui.healthBarFill) {
+      this._ui.healthBarFill.style.width = `${this.playerHealth}%`;
+    }
+    if (this._ui.hudHealthWrap) {
+      this._ui.hudHealthWrap.classList.toggle('is-low', this.playerHealth <= 50);
+    }
+    if (this._ui.hudScore) {
+      this._ui.hudScore.textContent = `★ ${String(this.score).padStart(4, '0')}`;
+    }
+
     if (this._ui.invPower) {
       this._ui.invPower.textContent = st.powerRestored ? 'POWER: 100% ON' : `POWER: ${pct}%`;
     }
@@ -3292,10 +3383,15 @@ class LockedWardEngine {
 
     const inGameplay = screenName === 'gameplay';
     this._ui.hudBottom?.classList.toggle('is-hidden', !inGameplay);
+    this._ui.hudVitalsCluster?.classList.toggle('is-hidden', !inGameplay);
     this._ui.gameplayObjective?.classList.toggle('is-hidden', !inGameplay);
     this._ui.hudInventory?.classList.toggle('is-hidden', !inGameplay);
+    this._ui.hudRunStats?.classList.toggle('is-hidden', !inGameplay);
+    this._ui.btnPauseGame?.classList.toggle('is-hidden', !inGameplay);
     if (inGameplay) {
       this.canvas.focus();
+    } else {
+      this.togglePause(false);
     }
   }
 
@@ -3350,8 +3446,15 @@ class LockedWardEngine {
 
     if (isGameplay) {
       const colliders = this.hospital.getColliders(currentLevel, this.interaction.state.unlockedDoors);
-      const modalOpen = this.isDocumentOpen || this.isInventoryOpen || this.puzzles.isOpen;
+      const modalOpen = this.isDocumentOpen || this.isInventoryOpen || this.puzzles.isOpen || this.isPaused;
       if (!modalOpen) {
+        this.runTimeSeconds += dt;
+        if (this._ui.hudTimer) {
+          const mins = String(Math.floor(this.runTimeSeconds / 60)).padStart(2, '0');
+          const secs = String(Math.floor(this.runTimeSeconds % 60)).padStart(2, '0');
+          this._ui.hudTimer.textContent = `⏱ ${mins}:${secs}`;
+        }
+
         this.player.update(dt, this.input, colliders, {
           width: GAME_CONFIG.logicalWidth,
           height: GAME_CONFIG.logicalHeight,
@@ -3362,8 +3465,14 @@ class LockedWardEngine {
             this._flashTransition();
             this.sound.playWarningCue();
             this.atmosphere.triggerShake(5, 0.35);
+            this.playerHealth = Math.max(0, this.playerHealth - 25);
+            if (this.playerHealth <= 0) {
+              this.playerHealth = 100;
+              this.showToast('CRITICAL VITALS — Returned to sector entry.', 'warning');
+            } else {
+              this.showToast('CONTAINMENT BREACH (-25% Vitals) — Returned to entry.', 'warning');
+            }
             this.player.setPosition(currentLevel.spawn.x, currentLevel.spawn.y);
-            this.showToast('CONTAINMENT BREACH — Returned safely to sector entry.', 'warning');
             this._syncInventoryHUD();
           },
         });
@@ -3371,12 +3480,15 @@ class LockedWardEngine {
       }
       this.interaction.update(this.player);
 
+      const nextObj = this.interaction.getNextObjective(currentLevel.name);
+      this._notifyObjectiveChange(nextObj);
+
       if (this._ui.gameplayObjectiveText) {
         this._ui.gameplayObjectiveText.textContent = this.interaction.nearest
           ? `${this.interaction.nearest.label} — ${this.interaction.nearest.prompt}`
           : this.player.isBlockedByLocked
             ? 'DOOR LOCKED — Find the Access Card or restore power'
-            : this.interaction.getNextObjective(currentLevel.name);
+            : nextObj;
       }
     }
 

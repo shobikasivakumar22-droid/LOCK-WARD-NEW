@@ -32,10 +32,17 @@
           <span class="status-dot" aria-hidden="true"></span>
           <span id="hud-ward-label">FACILITY: ST. JUDE ANNEX // WARD 01</span>
         </div>
+        <div id="hud-run-stats" class="hud-run-stats is-hidden" aria-label="Mission Timer and Score">
+          <span id="hud-timer" class="stat-chip">&#9201; 00:00</span>
+          <span id="hud-score" class="stat-chip">&#9733; 0000</span>
+        </div>
         <div class="hud-telemetry">
           <span id="hud-level-indicator">LEVEL 01 / 05</span>
           <span class="hud-divider" aria-hidden="true">|</span>
           <span id="hud-fps-counter">60 FPS</span>
+          <button type="button" id="btn-pause-game" class="btn-hud-pause is-hidden" aria-label="Pause Game">
+            &#10074;&#10074; PAUSE
+          </button>
         </div>
       </header>
 
@@ -286,9 +293,36 @@
       <!-- ================================================================
            IN-GAME / CANVAS PREVIEW HUD
            ================================================================ -->
-      <div id="gameplay-objective" class="gameplay-objective is-hidden" aria-live="polite">
-        <span class="objective-tag">CURRENT OBJECTIVE</span>
-        <span id="gameplay-objective-text">Explore the Admission Wing &bull; Locate auxiliary power &amp; unlock the sector door</span>
+      <div id="hud-vitals-cluster" class="hud-vitals-cluster is-hidden">
+        <div id="hud-health-wrap" class="health-pill" aria-label="Player Health">
+          <span class="health-icon" aria-hidden="true">&#9829;</span>
+          <span id="hud-health-text">100%</span>
+          <span class="health-bar-track" aria-hidden="true">
+            <span id="health-bar-fill" class="health-bar-fill"></span>
+          </span>
+        </div>
+        <div id="gameplay-objective" class="gameplay-objective is-hidden" aria-live="polite">
+          <span class="objective-tag">OBJECTIVE</span>
+          <span id="gameplay-objective-text">Explore the Admission Wing &bull; Locate auxiliary power &amp; unlock the sector door</span>
+        </div>
+      </div>
+
+      <!-- Objective Change Notification Banner -->
+      <div id="objective-notify" class="objective-notify is-hidden" role="status" aria-live="polite">
+        <span class="objective-notify-tag">OBJECTIVE UPDATED</span>
+        <span id="objective-notify-text"></span>
+      </div>
+
+      <!-- Pause Overlay Modal -->
+      <div id="pause-modal" class="pause-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+        <div class="pause-card">
+          <p class="panel-eyebrow">SIMULATION SUSPENDED</p>
+          <h3 id="pause-title" class="panel-title">GAME PAUSED</h3>
+          <div class="pause-actions">
+            <button type="button" id="btn-resume-game" class="btn-action">RESUME MISSION</button>
+            <button type="button" id="btn-pause-menu" class="btn-back">RETURN TO MAIN MENU</button>
+          </div>
+        </div>
       </div>
 
       <div id="hud-inventory" class="hud-inventory is-hidden" aria-label="Player Inventory">
