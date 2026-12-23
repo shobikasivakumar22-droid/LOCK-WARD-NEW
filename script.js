@@ -23,6 +23,330 @@ const GAME_CONFIG = Object.freeze({
  * Scalable 5-level registry.
  * Additional levels can be appended or registered via LevelManager.registerLevel().
  */
+/**
+ * Reusable 10-Zone Abandoned Hospital Floorplan (1280x720 single-screen).
+ * Shared across all 5 levels with per-level spawn, locked doors, and lighting.
+ */
+class HospitalEnvironment {
+  constructor() {
+    this.zones = [
+      { id: 'entrance', label: 'ENTRANCE', x: 24, y: 24, w: 206, h: 286, floor: '#0d1514' },
+      { id: 'reception', label: 'RECEPTION', x: 230, y: 24, w: 240, h: 286, floor: '#0e1716' },
+      { id: 'nurse', label: 'NURSE STATION', x: 470, y: 24, w: 210, h: 286, floor: '#0d1816' },
+      { id: 'patients', label: 'PATIENT ROOMS', x: 680, y: 24, w: 300, h: 286, floor: '#0c1415' },
+      { id: 'operating', label: 'OPERATING ROOM', x: 980, y: 24, w: 276, h: 286, floor: '#0a1917' },
+      { id: 'corridor', label: 'MAIN CORRIDOR', x: 24, y: 310, w: 1232, h: 100, floor: '#0b1113' },
+      { id: 'emergency', label: 'EMERGENCY WARD', x: 24, y: 410, w: 316, h: 286, floor: '#101415' },
+      { id: 'security', label: 'SECURITY ROOM', x: 340, y: 410, w: 230, h: 286, floor: '#0b1214' },
+      { id: 'generator', label: 'GENERATOR ROOM', x: 570, y: 410, w: 260, h: 286, floor: '#111312' },
+      { id: 'basement', label: 'BASEMENT B1', x: 830, y: 410, w: 240, h: 286, floor: '#090c0e' },
+      { id: 'exit', label: 'FINAL EXIT', x: 1070, y: 410, w: 186, h: 286, floor: '#120d0e' },
+    ];
+
+    this.walls = [
+      // Outer Perimeter
+      { x: 0, y: 0, w: 1280, h: 24, type: 'wall' },
+      { x: 0, y: 696, w: 1280, h: 24, type: 'wall' },
+      { x: 0, y: 0, w: 24, h: 720, type: 'wall' },
+      { x: 1256, y: 0, w: 24, h: 720, type: 'wall' },
+
+      // Top Room Vertical Partitions
+      { x: 224, y: 24, w: 12, h: 286, type: 'wall' },
+      { x: 464, y: 24, w: 12, h: 286, type: 'wall' },
+      { x: 674, y: 24, w: 12, h: 286, type: 'wall' },
+      { x: 824, y: 24, w: 12, h: 286, type: 'wall' }, // Split Patient Room 101 / 102
+      { x: 974, y: 24, w: 12, h: 286, type: 'wall' },
+
+      // Top Corridor Wall Segments (leaving 72px-80px doorways)
+      { x: 24, y: 304, w: 72, h: 12, type: 'wall' },
+      { x: 176, y: 304, w: 132, h: 12, type: 'wall' },
+      { x: 384, y: 304, w: 152, h: 12, type: 'wall' },
+      { x: 612, y: 304, w: 108, h: 12, type: 'wall' },
+      { x: 792, y: 304, w: 80, h: 12, type: 'wall' },
+      { x: 944, y: 304, w: 126, h: 12, type: 'wall' },
+      { x: 1146, y: 304, w: 110, h: 12, type: 'wall' },
+
+      // Bottom Room Vertical Partitions
+      { x: 334, y: 410, w: 12, h: 286, type: 'wall' },
+      { x: 564, y: 410, w: 12, h: 286, type: 'wall' },
+      { x: 824, y: 410, w: 12, h: 286, type: 'wall' },
+      { x: 1064, y: 410, w: 12, h: 286, type: 'wall' },
+
+      // Bottom Corridor Wall Segments (leaving 72px-80px doorways)
+      { x: 24, y: 404, w: 116, h: 12, type: 'wall' },
+      { x: 216, y: 404, w: 204, h: 12, type: 'wall' },
+      { x: 492, y: 404, w: 168, h: 12, type: 'wall' },
+      { x: 736, y: 404, w: 174, h: 12, type: 'wall' },
+      { x: 986, y: 404, w: 134, h: 12, type: 'wall' },
+      { x: 1196, y: 404, w: 60, h: 12, type: 'wall' },
+    ];
+
+    // Doors that can be locked per level
+    this.doors = [
+      { id: 'door-entrance', x: 96, y: 304, w: 80, h: 12, label: 'Entrance Door' },
+      { id: 'door-operating', x: 1070, y: 304, w: 76, h: 12, label: 'Operating Room Door' },
+      { id: 'door-security', x: 420, y: 404, w: 72, h: 12, label: 'Security Door' },
+      { id: 'door-generator', x: 660, y: 404, w: 76, h: 12, label: 'Generator Door' },
+      { id: 'door-basement', x: 910, y: 404, w: 76, h: 12, label: 'Basement Gate' },
+      { id: 'door-exit', x: 1236, y: 500, w: 20, h: 110, label: 'Final Perimeter Exit' },
+    ];
+
+    // Detailed Hospital Furniture & Environmental Obstacles
+    this.props = [
+      // Entrance
+      { x: 54, y: 68, w: 40, h: 36, type: 'wheelchair', label: 'Overturned Wheelchair' },
+      { x: 158, y: 56, w: 42, h: 24, type: 'bench', label: 'Entrance Bench' },
+      // Reception
+      { x: 274, y: 84, w: 146, h: 40, type: 'desk', label: 'Reception Desk' },
+      { x: 266, y: 214, w: 54, h: 26, type: 'bench', label: 'Waiting Chairs' },
+      { x: 374, y: 214, w: 54, h: 26, type: 'bench', label: 'Waiting Chairs' },
+      // Nurse Station
+      { x: 516, y: 104, w: 118, h: 46, type: 'desk', label: 'Nurse Station Counter' },
+      { x: 500, y: 38, w: 66, h: 26, type: 'cabinet', label: 'Medicine Cabinet' },
+      // Patient Rooms (101 & 102)
+      { x: 702, y: 56, w: 52, h: 92, type: 'bed', label: 'Patient Bed 101' },
+      { x: 774, y: 56, w: 32, h: 32, type: 'table', label: 'Nightstand' },
+      { x: 856, y: 56, w: 52, h: 92, type: 'bed', label: 'Patient Bed 102' },
+      { x: 926, y: 56, w: 32, h: 32, type: 'table', label: 'Nightstand' },
+      // Operating Room
+      { x: 1084, y: 110, w: 68, h: 104, type: 'operating_table', label: 'Operating Table' },
+      { x: 1014, y: 66, w: 44, h: 30, type: 'tray', label: 'Instrument Tray' },
+      { x: 1186, y: 66, w: 44, h: 38, type: 'monitor', label: 'Vitals Monitor' },
+      // Emergency Ward
+      { x: 58, y: 516, w: 52, h: 96, type: 'bed', label: 'Emergency Gurney A' },
+      { x: 164, y: 516, w: 52, h: 96, type: 'bed', label: 'Emergency Gurney B' },
+      { x: 266, y: 466, w: 44, h: 34, type: 'tray', label: 'Crash Cart' },
+      // Security Room
+      { x: 376, y: 590, w: 152, h: 40, type: 'console', label: 'Security Console' },
+      { x: 364, y: 452, w: 36, h: 72, type: 'cabinet', label: 'Security Lockers' },
+      // Electrical Generator Room
+      { x: 632, y: 522, w: 128, h: 76, type: 'generator', label: 'Main Generator' },
+      { x: 592, y: 436, w: 36, h: 52, type: 'breaker', label: 'Breaker Panel' },
+      // Basement
+      { x: 984, y: 566, w: 66, h: 106, type: 'stairs', label: 'Basement Stairwell' },
+      { x: 856, y: 462, w: 44, h: 44, type: 'crate', label: 'Supply Crate' },
+      { x: 856, y: 522, w: 44, h: 44, type: 'crate', label: 'Supply Crate' },
+      // Final Exit
+      { x: 1104, y: 626, w: 72, h: 36, type: 'crate', label: 'Barricade Crates' },
+    ];
+
+    this.windows = [
+      { x: 60, y: 20, w: 90, h: 6 },
+      { x: 310, y: 20, w: 90, h: 6 },
+      { x: 710, y: 20, w: 80, h: 6 },
+      { x: 860, y: 20, w: 80, h: 6 },
+      { x: 1060, y: 20, w: 110, h: 6 },
+    ];
+
+    this.emergencyBeacons = [
+      { x: 136, y: 312 },
+      { x: 290, y: 410 },
+      { x: 698, y: 410 },
+      { x: 1236, y: 555 },
+    ];
+  }
+
+  getColliders(level) {
+    const lockedSet = new Set(level.lockedDoors || []);
+    const colliders = [...this.walls];
+
+    for (const prop of this.props) {
+      colliders.push({ x: prop.x, y: prop.y, w: prop.w, h: prop.h, type: 'obstacle', label: prop.label });
+    }
+
+    for (const door of this.doors) {
+      if (lockedSet.has(door.id)) {
+        colliders.push({ x: door.x, y: door.y, w: door.w, h: door.h, type: 'locked', label: door.label });
+      }
+    }
+
+    return colliders;
+  }
+
+  render(ctx, level, elapsed, flickerIntensity) {
+    const lockedSet = new Set(level.lockedDoors || []);
+
+    // 1. Zone Floors & Subtle Tile Grids
+    for (const zone of this.zones) {
+      ctx.fillStyle = zone.floor;
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+
+      ctx.strokeStyle = 'rgba(75, 143, 126, 0.065)';
+      ctx.lineWidth = 1;
+      const step = 32;
+      for (let x = zone.x; x <= zone.x + zone.w; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, zone.y);
+        ctx.lineTo(x, zone.y + zone.h);
+        ctx.stroke();
+      }
+      for (let y = zone.y; y <= zone.y + zone.h; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(zone.x, y);
+        ctx.lineTo(zone.x + zone.w, y);
+        ctx.stroke();
+      }
+    }
+
+    // Zone Floor Accents (Emergency Cross, Generator Hazard Stripes, Exit Strip)
+    this._renderZoneAccents(ctx);
+
+    // 2. Furniture & Equipment with Drop Shadows
+    for (const prop of this.props) {
+      this._renderProp(ctx, prop, elapsed);
+    }
+
+    // 3. Walls & Exterior Windows
+    for (const wall of this.walls) {
+      ctx.fillStyle = '#141a1c';
+      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.strokeStyle = 'rgba(75, 143, 126, 0.34)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    }
+
+    for (const win of this.windows) {
+      ctx.fillStyle = `rgba(140, 195, 185, ${0.14 * flickerIntensity})`;
+      ctx.fillRect(win.x, win.y, win.w, win.h);
+    }
+
+    // 4. Doors (Locked = Emergency Red, Unlocked = Clinical Green)
+    for (const door of this.doors) {
+      const isLocked = lockedSet.has(door.id);
+      ctx.fillStyle = isLocked ? '#381014' : 'rgba(34, 77, 67, 0.35)';
+      ctx.fillRect(door.x, door.y, door.w, door.h);
+      ctx.strokeStyle = isLocked ? 'rgba(255, 54, 66, 0.85)' : 'rgba(75, 143, 126, 0.65)';
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(door.x, door.y, door.w, door.h);
+    }
+
+    // 5. Room Signs
+    ctx.save();
+    ctx.font = '600 9px "Cascadia Code", Consolas, monospace';
+    ctx.textAlign = 'center';
+    for (const zone of this.zones) {
+      if (zone.id === 'corridor') continue;
+      const sx = zone.x + zone.w * 0.5;
+      const sy = zone.y < 350 ? zone.y + 18 : zone.y + zone.h - 10;
+      ctx.fillStyle = 'rgba(9, 12, 14, 0.72)';
+      ctx.fillRect(sx - 52, sy - 10, 104, 13);
+      ctx.fillStyle = zone.id === 'exit' ? 'rgba(255, 120, 128, 0.85)' : 'rgba(138, 175, 165, 0.78)';
+      ctx.fillText(zone.label, sx, sy);
+    }
+    ctx.restore();
+
+    // 6. Emergency Red Beacon Glows
+    const pulse = 0.35 + 0.35 * Math.sin(elapsed * 3.2);
+    for (const beacon of this.emergencyBeacons) {
+      const grad = ctx.createRadialGradient(beacon.x, beacon.y, 2, beacon.x, beacon.y, 68);
+      grad.addColorStop(0, `rgba(255, 54, 66, ${0.28 * pulse})`);
+      grad.addColorStop(1, 'rgba(255, 54, 66, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(beacon.x, beacon.y, 68, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  _renderZoneAccents(ctx) {
+    // Emergency Ward Cross
+    ctx.fillStyle = 'rgba(184, 29, 38, 0.16)';
+    ctx.fillRect(148, 444, 14, 42);
+    ctx.fillRect(134, 458, 42, 14);
+
+    // Generator Hazard Border
+    ctx.strokeStyle = 'rgba(201, 169, 89, 0.22)';
+    ctx.setLineDash([8, 6]);
+    ctx.strokeRect(618, 508, 156, 104);
+    ctx.setLineDash([]);
+
+    // Operating Table Surgical Lamp Halo
+    const orGlow = ctx.createRadialGradient(1118, 162, 10, 1118, 162, 90);
+    orGlow.addColorStop(0, 'rgba(160, 225, 210, 0.14)');
+    orGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = orGlow;
+    ctx.beginPath();
+    ctx.arc(1118, 162, 90, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _renderProp(ctx, prop, elapsed) {
+    ctx.save();
+    // Subtle drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillRect(prop.x + 4, prop.y + 4, prop.w, prop.h);
+
+    switch (prop.type) {
+      case 'bed':
+        ctx.fillStyle = '#1d2b2a';
+        ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+        ctx.fillStyle = '#c5cecb';
+        ctx.fillRect(prop.x + 6, prop.y + 6, prop.w - 12, 18); // Pillow
+        ctx.fillStyle = '#274942';
+        ctx.fillRect(prop.x + 4, prop.y + 30, prop.w - 8, prop.h - 36); // Blanket
+        break;
+      case 'operating_table':
+        ctx.fillStyle = '#243635';
+        ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+        ctx.strokeStyle = 'rgba(228, 235, 232, 0.35)';
+        ctx.strokeRect(prop.x + 4, prop.y + 4, prop.w - 8, prop.h - 8);
+        break;
+      case 'desk':
+      case 'console':
+        ctx.fillStyle = '#1c2426';
+        ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+        ctx.strokeStyle = 'rgba(75, 143, 126, 0.38)';
+        ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+        if (prop.type === 'console') {
+          ctx.fillStyle = 'rgba(75, 180, 140, 0.55)';
+          ctx.fillRect(prop.x + 14, prop.y + 10, 28, 14);
+          ctx.fillRect(prop.x + 54, prop.y + 10, 28, 14);
+          ctx.fillRect(prop.x + 94, prop.y + 10, 28, 14);
+        }
+        break;
+      case 'generator':
+        ctx.fillStyle = '#232724';
+        ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+        ctx.strokeStyle = 'rgba(201, 169, 89, 0.48)';
+        ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+        // Blinking status LED
+        ctx.fillStyle = Math.sin(elapsed * 5) > 0 ? '#ff3642' : '#551216';
+        ctx.fillRect(prop.x + 10, prop.y + 10, 8, 8);
+        break;
+      case 'breaker':
+        ctx.fillStyle = '#1f2628';
+        ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+        ctx.fillStyle = '#c9a959';
+        ctx.fillRect(prop.x + 8, prop.y + 10, 8, 8);
+        break;
+      case 'stairs':
+        ctx.fillStyle = '#121618';
+        ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+        ctx.strokeStyle = 'rgba(228, 235, 232, 0.22)';
+        for (let sy = prop.y + 10; sy < prop.y + prop.h; sy += 14) {
+          ctx.beginPath();
+          ctx.moveTo(prop.x + 4, sy);
+          ctx.lineTo(prop.x + prop.w - 4, sy);
+          ctx.stroke();
+        }
+        break;
+      default:
+        ctx.fillStyle = '#1b2324';
+        ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+        ctx.strokeStyle = 'rgba(228, 235, 232, 0.2)';
+        ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+        break;
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Scalable 5-level registry.
+ * All 5 levels reuse the 10-zone HospitalEnvironment with distinct spawns,
+ * locked doors, and atmospheric parameters.
+ */
 const LEVEL_BLUEPRINTS = [
   {
     id: 1,
@@ -34,19 +358,8 @@ const LEVEL_BLUEPRINTS = [
     flickerRate: 0.08,
     dustCount: 28,
     brief: 'Flooded reception desk, shattered triage glass, and the rusted intake gate.',
-    spawn: { x: 220, y: 360 },
-    colliders: [
-      { x: 0, y: 0, w: 1280, h: 48, type: 'wall', label: 'North Wall' },
-      { x: 0, y: 672, w: 1280, h: 48, type: 'wall', label: 'South Wall' },
-      { x: 0, y: 0, w: 48, h: 720, type: 'wall', label: 'West Wall' },
-      { x: 1232, y: 0, w: 48, h: 720, type: 'wall', label: 'East Wall' },
-      { x: 360, y: 48, w: 36, h: 220, type: 'wall', label: 'Triage Partition' },
-      { x: 360, y: 452, w: 36, h: 220, type: 'wall', label: 'Triage Partition' },
-      { x: 560, y: 260, w: 180, h: 64, type: 'obstacle', label: 'Reception Desk' },
-      { x: 860, y: 120, w: 96, h: 46, type: 'obstacle', label: 'Abandoned Gurney' },
-      { x: 860, y: 540, w: 96, h: 46, type: 'obstacle', label: 'Waiting Bench' },
-      { x: 1188, y: 290, w: 44, h: 140, type: 'locked', label: 'Locked Intake Gate' },
-    ],
+    spawn: { x: 136, y: 200 },
+    lockedDoors: ['door-operating', 'door-security', 'door-generator', 'door-basement', 'door-exit'],
   },
   {
     id: 2,
@@ -57,21 +370,9 @@ const LEVEL_BLUEPRINTS = [
     accentColor: '#26534e',
     flickerRate: 0.14,
     dustCount: 34,
-    brief: 'Padded cells with scratched observation slits and an erratic power relay.',
-    spawn: { x: 140, y: 360 },
-    colliders: [
-      { x: 0, y: 0, w: 1280, h: 48, type: 'wall' },
-      { x: 0, y: 672, w: 1280, h: 48, type: 'wall' },
-      { x: 0, y: 0, w: 48, h: 720, type: 'wall' },
-      { x: 1232, y: 0, w: 48, h: 720, type: 'wall' },
-      { x: 280, y: 48, w: 32, h: 230, type: 'wall' },
-      { x: 640, y: 48, w: 32, h: 230, type: 'wall' },
-      { x: 280, y: 442, w: 32, h: 230, type: 'wall' },
-      { x: 640, y: 442, w: 32, h: 230, type: 'wall' },
-      { x: 430, y: 330, w: 84, h: 52, type: 'obstacle', label: 'Overturned Cart' },
-      { x: 930, y: 210, w: 40, h: 300, type: 'wall' },
-      { x: 1188, y: 290, w: 44, h: 140, type: 'locked', label: 'Quarantine Bulkhead' },
-    ],
+    brief: 'Patient rooms and security wing with erratic power relays.',
+    spawn: { x: 575, y: 360 },
+    lockedDoors: ['door-operating', 'door-generator', 'door-basement', 'door-exit'],
   },
   {
     id: 3,
@@ -82,64 +383,35 @@ const LEVEL_BLUEPRINTS = [
     accentColor: '#8f1d24',
     flickerRate: 0.18,
     dustCount: 38,
-    brief: 'Abandoned operating lamps, oxidized instrument trays, and locked scrub doors.',
-    spawn: { x: 150, y: 360 },
-    colliders: [
-      { x: 0, y: 0, w: 1280, h: 48, type: 'wall' },
-      { x: 0, y: 672, w: 1280, h: 48, type: 'wall' },
-      { x: 0, y: 0, w: 48, h: 720, type: 'wall' },
-      { x: 1232, y: 0, w: 48, h: 720, type: 'wall' },
-      { x: 540, y: 300, w: 200, h: 110, type: 'obstacle', label: 'Operating Table' },
-      { x: 460, y: 150, w: 70, h: 50, type: 'obstacle', label: 'Instrument Tray' },
-      { x: 750, y: 500, w: 90, h: 50, type: 'obstacle', label: 'Anesthesia Rig' },
-      { x: 960, y: 48, w: 34, h: 240, type: 'wall' },
-      { x: 960, y: 432, w: 34, h: 240, type: 'wall' },
-      { x: 1188, y: 290, w: 44, h: 140, type: 'locked', label: 'Scrub Airlock' },
-    ],
+    brief: 'Abandoned operating lamps, instrument trays, and locked scrub doors.',
+    spawn: { x: 1110, y: 360 },
+    lockedDoors: ['door-generator', 'door-basement', 'door-exit'],
   },
   {
     id: 4,
     code: 'SECTOR-04',
-    name: 'Morgue & Cold Storage',
-    ward: 'SUB-LEVEL B2 // COLD STORAGE',
+    name: 'Generator & Basement',
+    ward: 'SUB-LEVEL B1 // POWER & STORAGE',
     ambientColor: '#091216',
     accentColor: '#28525d',
     flickerRate: 0.22,
     dustCount: 44,
-    brief: 'Freezer mist, failing backup generator, and numbered stainless drawers.',
-    spawn: { x: 150, y: 360 },
-    colliders: [
-      { x: 0, y: 0, w: 1280, h: 48, type: 'wall' },
-      { x: 0, y: 672, w: 1280, h: 48, type: 'wall' },
-      { x: 0, y: 0, w: 48, h: 720, type: 'wall' },
-      { x: 1232, y: 0, w: 48, h: 720, type: 'wall' },
-      { x: 300, y: 150, w: 160, h: 90, type: 'obstacle', label: 'Cold Locker Bank A' },
-      { x: 300, y: 480, w: 160, h: 90, type: 'obstacle', label: 'Cold Locker Bank B' },
-      { x: 680, y: 280, w: 140, h: 160, type: 'obstacle', label: 'Backup Generator' },
-      { x: 1188, y: 290, w: 44, h: 140, type: 'locked', label: 'Sub-Level Elevator' },
-    ],
+    brief: 'Failing backup generator and dark basement stairwell.',
+    spawn: { x: 700, y: 360 },
+    lockedDoors: ['door-exit'],
   },
   {
     id: 5,
     code: 'SECTOR-05',
-    name: 'Rooftop Helipad Exit',
-    ward: 'ROOF ACCESS // ESCAPE ROUTE',
+    name: 'Final Perimeter Exit',
+    ward: 'EXIT CORRIDOR // ESCAPE ROUTE',
     ambientColor: '#110d0f',
     accentColor: '#a6383e',
     flickerRate: 0.11,
     dustCount: 32,
-    brief: 'Storm-lashed stairwell leading to the final chained perimeter exit.',
-    spawn: { x: 150, y: 360 },
-    colliders: [
-      { x: 0, y: 0, w: 1280, h: 48, type: 'wall' },
-      { x: 0, y: 672, w: 1280, h: 48, type: 'wall' },
-      { x: 0, y: 0, w: 48, h: 720, type: 'wall' },
-      { x: 1232, y: 0, w: 48, h: 720, type: 'wall' },
-      { x: 420, y: 180, w: 80, h: 80, type: 'obstacle', label: 'HVAC Unit' },
-      { x: 420, y: 460, w: 80, h: 80, type: 'obstacle', label: 'HVAC Unit' },
-      { x: 780, y: 290, w: 110, h: 140, type: 'obstacle', label: 'Stairwell Bulkhead' },
-      { x: 1188, y: 290, w: 44, h: 140, type: 'locked', label: 'Chained Helipad Gate' },
-    ],
+    brief: 'Final sprint through the dark hospital to the chained perimeter exit.',
+    spawn: { x: 136, y: 360 },
+    lockedDoors: ['door-exit'],
   },
 ];
 
@@ -665,7 +937,7 @@ class AtmosphereRenderer {
     }
   }
 
-  render(ctx, level, pointer, player = null, isGameplay = false) {
+  render(ctx, level, pointer, player = null, isGameplay = false, hospital = null) {
     // 1. Charcoal + Hospital Green Base
     const bgGrad = ctx.createRadialGradient(
       this.width * 0.5,
@@ -680,8 +952,12 @@ class AtmosphereRenderer {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // 2. Hospital Corridor Floor Grid & Walls/Obstacles
-    this._renderHospitalCorridor(ctx, level, isGameplay);
+    // 2. Detailed 10-Zone Hospital Map (Gameplay) or Menu Perspective Corridor
+    if (isGameplay && hospital) {
+      hospital.render(ctx, level, this.elapsed, this.flickerIntensity);
+    } else {
+      this._renderMenuCorridor(ctx, level);
+    }
 
     // 3. Subtle White Overhead Fluorescent Pool
     const overheadGrad = ctx.createRadialGradient(
@@ -718,7 +994,7 @@ class AtmosphereRenderer {
     this._renderLightingMask(ctx, pointer, player, isGameplay);
   }
 
-  _renderHospitalCorridor(ctx, level, isGameplay) {
+  _renderMenuCorridor(ctx, level) {
     ctx.save();
     ctx.strokeStyle = 'rgba(75, 143, 126, 0.08)';
     ctx.lineWidth = 1;
@@ -735,32 +1011,6 @@ class AtmosphereRenderer {
       ctx.moveTo(0, y);
       ctx.lineTo(this.width, y);
       ctx.stroke();
-    }
-
-    if (isGameplay && Array.isArray(level.colliders)) {
-      for (const box of level.colliders) {
-        if (box.type === 'wall') {
-          ctx.fillStyle = '#12181a';
-          ctx.fillRect(box.x, box.y, box.w, box.h);
-          ctx.strokeStyle = 'rgba(75, 143, 126, 0.35)';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(box.x, box.y, box.w, box.h);
-        } else if (box.type === 'obstacle') {
-          ctx.fillStyle = '#192422';
-          ctx.fillRect(box.x, box.y, box.w, box.h);
-          ctx.strokeStyle = 'rgba(228, 235, 232, 0.24)';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(box.x, box.y, box.w, box.h);
-        } else if (box.type === 'locked') {
-          ctx.fillStyle = '#2b1013';
-          ctx.fillRect(box.x, box.y, box.w, box.h);
-          ctx.strokeStyle = 'rgba(255, 54, 66, 0.78)';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(box.x, box.y, box.w, box.h);
-        }
-      }
-      ctx.restore();
-      return;
     }
 
     // Menu Background Perspective Corridor
@@ -870,6 +1120,7 @@ class LockedWardEngine {
     this.sound = new SoundEngine();
     this.input = new InputManager(this.canvas, GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
     this.levels = new LevelManager(LEVEL_BLUEPRINTS);
+    this.hospital = new HospitalEnvironment();
     this.player = new PlayerController(this.levels.getCurrentLevel().spawn);
     this.atmosphere = new AtmosphereRenderer(GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
 
@@ -1190,7 +1441,8 @@ class LockedWardEngine {
     const isGameplay = this.activeScreen === 'gameplay';
 
     if (isGameplay) {
-      this.player.update(dt, this.input, currentLevel.colliders, {
+      const colliders = this.hospital.getColliders(currentLevel);
+      this.player.update(dt, this.input, colliders, {
         width: GAME_CONFIG.logicalWidth,
         height: GAME_CONFIG.logicalHeight,
       });
@@ -1203,7 +1455,7 @@ class LockedWardEngine {
     }
 
     this.atmosphere.update(dt, currentLevel);
-    this.atmosphere.render(this.ctx, currentLevel, this.input.pointer, this.player, isGameplay);
+    this.atmosphere.render(this.ctx, currentLevel, this.input.pointer, this.player, isGameplay, this.hospital);
     this._updateFPS(dt);
 
     requestAnimationFrame((ts) => this._loop(ts));
