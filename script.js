@@ -317,6 +317,85 @@ class HospitalEnvironment {
       { id: 'hide-patients', x: 888, y: 196, w: 68, h: 46, label: 'Patient Room 102' },
       { id: 'hide-basement', x: 904, y: 616, w: 68, h: 46, label: 'Basement Shadows' },
     ];
+
+    this._staticCanvas = null;
+    this._staticLevelId = null;
+  }
+
+  _ensureStaticCache(level) {
+    if (this._staticCanvas && this._staticLevelId === level.id) {
+      return this._staticCanvas;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1280;
+    canvas.height = 720;
+    const sCtx = canvas.getContext('2d');
+
+    // 1. Zone Floors & Tile Grids (cached once per level!)
+    for (const zone of this.zones) {
+      sCtx.fillStyle = zone.floor;
+      sCtx.fillRect(zone.x, zone.y, zone.w, zone.h);
+
+      sCtx.strokeStyle = 'rgba(75, 143, 126, 0.065)';
+      sCtx.lineWidth = 1;
+      const step = 32;
+      for (let x = zone.x; x <= zone.x + zone.w; x += step) {
+        sCtx.beginPath();
+        sCtx.moveTo(x, zone.y);
+        sCtx.lineTo(x, zone.y + zone.h);
+        sCtx.stroke();
+      }
+      for (let y = zone.y; y <= zone.y + zone.h; y += step) {
+        sCtx.beginPath();
+        sCtx.moveTo(zone.x, y);
+        sCtx.lineTo(zone.x + zone.w, y);
+        sCtx.stroke();
+      }
+    }
+
+    // Zone Floor Accents & Industrial Pipes
+    this._renderZoneAccents(sCtx, level);
+
+    // Walls
+    for (const wall of this.walls) {
+      sCtx.fillStyle = '#141a1c';
+      sCtx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      sCtx.strokeStyle = 'rgba(75, 143, 126, 0.34)';
+      sCtx.lineWidth = 1;
+      sCtx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    }
+
+    // Room Signs
+    sCtx.font = '600 9px "Cascadia Code", Consolas, monospace';
+    sCtx.textAlign = 'center';
+    for (const zone of this.zones) {
+      if (zone.id === 'corridor') continue;
+      const sx = zone.x + zone.w * 0.5;
+      const sy = zone.y < 350 ? zone.y + 18 : zone.y + zone.h - 10;
+      sCtx.fillStyle = 'rgba(9, 12, 14, 0.72)';
+      sCtx.fillRect(sx - 52, sy - 10, 104, 13);
+      sCtx.fillStyle = zone.id === 'exit' ? 'rgba(255, 120, 128, 0.85)' : 'rgba(138, 175, 165, 0.78)';
+      sCtx.fillText(zone.label, sx, sy);
+    }
+
+    // Safe Hiding Locations
+    sCtx.font = '600 9px "Cascadia Code", Consolas, monospace';
+    sCtx.textAlign = 'center';
+    for (const spot of this.hidingSpots) {
+      sCtx.fillStyle = 'rgba(34, 77, 67, 0.22)';
+      sCtx.fillRect(spot.x, spot.y, spot.w, spot.h);
+      sCtx.strokeStyle = 'rgba(107, 212, 182, 0.45)';
+      sCtx.setLineDash([4, 4]);
+      sCtx.strokeRect(spot.x, spot.y, spot.w, spot.h);
+      sCtx.setLineDash([]);
+      sCtx.fillStyle = 'rgba(169, 224, 209, 0.72)';
+      sCtx.fillText('SAFE HIDE [H]', spot.x + spot.w * 0.5, spot.y + spot.h * 0.5 + 3);
+    }
+
+    this._staticCanvas = canvas;
+    this._staticLevelId = level.id;
+    return canvas;
   }
 
   getColliders(level, unlockedDoors = new Set()) {
@@ -339,45 +418,15 @@ class HospitalEnvironment {
   render(ctx, level, elapsed, flickerIntensity, unlockedDoors = new Set(), powerRestored = false, state = null) {
     const lockedSet = new Set(level.lockedDoors || []);
 
-    // 1. Zone Floors & Subtle Tile Grids
-    for (const zone of this.zones) {
-      ctx.fillStyle = zone.floor;
-      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
-
-      ctx.strokeStyle = 'rgba(75, 143, 126, 0.065)';
-      ctx.lineWidth = 1;
-      const step = 32;
-      for (let x = zone.x; x <= zone.x + zone.w; x += step) {
-        ctx.beginPath();
-        ctx.moveTo(x, zone.y);
-        ctx.lineTo(x, zone.y + zone.h);
-        ctx.stroke();
-      }
-      for (let y = zone.y; y <= zone.y + zone.h; y += step) {
-        ctx.beginPath();
-        ctx.moveTo(zone.x, y);
-        ctx.lineTo(zone.x + zone.w, y);
-        ctx.stroke();
-      }
-    }
-
-    // Zone Floor Accents (Emergency Cross, Generator Hazard Stripes, Exit Strip)
-    this._renderZoneAccents(ctx, level);
+    // 1. Blit pre-rendered static hospital floor, tile grids, walls, signs, and hiding zones
+    ctx.drawImage(this._ensureStaticCache(level), 0, 0);
 
     // 2. Furniture & Equipment with Animated Shadows & Environmental Animations
     for (const prop of this.props) {
       this._renderProp(ctx, prop, elapsed, state);
     }
 
-    // 3. Walls & Exterior Windows
-    for (const wall of this.walls) {
-      ctx.fillStyle = '#141a1c';
-      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
-      ctx.strokeStyle = 'rgba(75, 143, 126, 0.34)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
-    }
-
+    // 3. Exterior Windows (dynamic flicker)
     for (const win of this.windows) {
       ctx.fillStyle = `rgba(140, 195, 185, ${0.14 * flickerIntensity})`;
       ctx.fillRect(win.x, win.y, win.w, win.h);
@@ -392,37 +441,6 @@ class HospitalEnvironment {
       ctx.lineWidth = 1.8;
       ctx.strokeRect(door.x, door.y, door.w, door.h);
     }
-
-    // 5. Room Signs
-    ctx.save();
-    ctx.font = '600 9px "Cascadia Code", Consolas, monospace';
-    ctx.textAlign = 'center';
-    for (const zone of this.zones) {
-      if (zone.id === 'corridor') continue;
-      const sx = zone.x + zone.w * 0.5;
-      const sy = zone.y < 350 ? zone.y + 18 : zone.y + zone.h - 10;
-      ctx.fillStyle = 'rgba(9, 12, 14, 0.72)';
-      ctx.fillRect(sx - 52, sy - 10, 104, 13);
-      ctx.fillStyle = zone.id === 'exit' ? 'rgba(255, 120, 128, 0.85)' : 'rgba(138, 175, 165, 0.78)';
-      ctx.fillText(zone.label, sx, sy);
-    }
-    ctx.restore();
-
-    // 5B. Safe Hiding Locations
-    ctx.save();
-    ctx.font = '600 9px "Cascadia Code", Consolas, monospace';
-    ctx.textAlign = 'center';
-    for (const spot of this.hidingSpots) {
-      ctx.fillStyle = 'rgba(34, 77, 67, 0.22)';
-      ctx.fillRect(spot.x, spot.y, spot.w, spot.h);
-      ctx.strokeStyle = 'rgba(107, 212, 182, 0.45)';
-      ctx.setLineDash([4, 4]);
-      ctx.strokeRect(spot.x, spot.y, spot.w, spot.h);
-      ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(169, 224, 209, 0.72)';
-      ctx.fillText('SAFE HIDE [H]', spot.x + spot.w * 0.5, spot.y + spot.h * 0.5 + 3);
-    }
-    ctx.restore();
 
     // 6. Emergency Beacons & Corridor Ceiling Lights (Power-Dependent)
     const pulse = 0.35 + 0.35 * Math.sin(elapsed * 3.2);
@@ -3589,6 +3607,11 @@ class LockedWardEngine {
     this._applySettings();
     this._syncLevelUI();
     this.showScreen('main-menu');
+
+    const boot = document.getElementById('boot-screen');
+    if (boot) {
+      setTimeout(() => boot.classList.add('is-done'), 380);
+    }
 
     this.lastFrameTime = performance.now();
     requestAnimationFrame((ts) => this._loop(ts));
