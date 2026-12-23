@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="LOCKED WARD — 2D Horror Escape Game built with HTML5, CSS3, and Vanilla JavaScript." />
+  <title>LOCKED WARD — 2D Horror Escape</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="viewport-stage" aria-label="Locked Ward Game Viewport">
+    <section id="game-container" class="game-container" role="application" aria-label="Locked Ward Canvas Container">
+      <!-- Primary HTML5 2D Rendering Surface -->
+      <canvas id="game-canvas" width="1280" height="720" tabindex="0">
+        Your browser does not support the HTML5 Canvas element required to run LOCKED WARD.
+      </canvas>
+
+      <!-- Subtle Atmospheric Lighting & Post-Process Layers -->
+      <div class="atmosphere-vignette" aria-hidden="true"></div>
+      <div class="atmosphere-scanlines" aria-hidden="true"></div>
+      <div class="atmosphere-flicker" aria-hidden="true"></div>
+
+      <!-- Minimal Top Status Strip -->
+      <header class="hud-top" aria-label="System Status">
+        <div class="hud-badge">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="hud-ward-label">FACILITY: ST. JUDE ANNEX // WARD 04</span>
+        </div>
+        <div class="hud-telemetry">
+          <span id="hud-level-indicator">LEVEL 01 / 05</span>
+          <span class="hud-divider" aria-hidden="true">|</span>
+          <span id="hud-fps-counter">60 FPS</span>
+        </div>
+      </header>
+
+      <!-- Foundation Title & Scalable Level Architecture Overlay -->
+      <div id="ui-overlay" class="ui-overlay">
+        <div class="title-card">
+          <p class="eyebrow">ST. JUDE PSYCHIATRIC ANNEX &bull; EST. 1964</p>
+          <h1 class="game-title" data-text="LOCKED WARD">LOCKED WARD</h1>
+          <p class="game-subtitle">
+            2D Survival Horror Escape &mdash; Move cursor to sweep flashlight beam
+          </p>
+
+          <div class="level-selector" role="group" aria-label="5-Level Architecture Preview">
+            <div class="level-selector-header">
+              <span>SECTOR ARCHITECTURE (5 LEVELS)</span>
+              <span id="active-sector-code" class="sector-code">SECTOR-01</span>
+            </div>
+            <div id="level-tabs" class="level-tabs"></div>
+            <p id="level-brief" class="level-brief"></p>
+          </div>
+
+          <div class="action-row">
+            <button id="btn-toggle-hud" type="button" class="btn btn-primary">
+              INSPECT CANVAS
+            </button>
+            <button id="btn-toggle-light" type="button" class="btn btn-ghost">
+              FLASHLIGHT: ON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Minimal Bottom Controls Hint (Visible when inspecting canvas) -->
+      <footer id="hud-bottom" class="hud-bottom is-hidden">
+        <span class="hint-key">MOUSE</span> Sweep Beam
+        <span class="hud-divider" aria-hidden="true">&bull;</span>
+        <span class="hint-key">F</span> Toggle Flashlight
+        <span class="hud-divider" aria-hidden="true">&bull;</span>
+        <span class="hint-key">1-5</span> Switch Sector Preview
+        <span class="hud-divider" aria-hidden="true">&bull;</span>
+        <button id="btn-show-menu" type="button" class="btn-inline">RETURN TO OVERLAY</button>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>
