@@ -328,7 +328,7 @@ class HospitalEnvironment {
     return colliders;
   }
 
-  render(ctx, level, elapsed, flickerIntensity, unlockedDoors = new Set(), powerRestored = false) {
+  render(ctx, level, elapsed, flickerIntensity, unlockedDoors = new Set(), powerRestored = false, state = null) {
     const lockedSet = new Set(level.lockedDoors || []);
 
     // 1. Zone Floors & Subtle Tile Grids
@@ -356,9 +356,9 @@ class HospitalEnvironment {
     // Zone Floor Accents (Emergency Cross, Generator Hazard Stripes, Exit Strip)
     this._renderZoneAccents(ctx);
 
-    // 2. Furniture & Equipment with Drop Shadows
+    // 2. Furniture & Equipment with Animated Shadows & Environmental Animations
     for (const prop of this.props) {
-      this._renderProp(ctx, prop, elapsed);
+      this._renderProp(ctx, prop, elapsed, state);
     }
 
     // 3. Walls & Exterior Windows
@@ -400,21 +400,35 @@ class HospitalEnvironment {
     }
     ctx.restore();
 
-    // 6. Emergency Beacons (Red Lockdown -> Clinical Green when Power Restored)
+    // 6. Emergency Beacons & Corridor Ceiling Lights (Power-Dependent)
     const pulse = 0.35 + 0.35 * Math.sin(elapsed * 3.2);
     for (const beacon of this.emergencyBeacons) {
-      const grad = ctx.createRadialGradient(beacon.x, beacon.y, 2, beacon.x, beacon.y, 68);
+      const grad = ctx.createRadialGradient(beacon.x, beacon.y, 2, beacon.x, beacon.y, 72);
       if (powerRestored) {
-        grad.addColorStop(0, 'rgba(107, 212, 182, 0.24)');
+        grad.addColorStop(0, 'rgba(107, 212, 182, 0.28)');
         grad.addColorStop(1, 'rgba(107, 212, 182, 0)');
       } else {
-        grad.addColorStop(0, `rgba(255, 54, 66, ${0.28 * pulse})`);
+        grad.addColorStop(0, `rgba(255, 54, 66, ${0.3 * pulse})`);
         grad.addColorStop(1, 'rgba(255, 54, 66, 0)');
       }
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(beacon.x, beacon.y, 68, 0, Math.PI * 2);
+      ctx.arc(beacon.x, beacon.y, 72, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    if (powerRestored) {
+      // Warm-white overhead hospital ceiling light pools when electricity is restored
+      const ceilingX = [140, 350, 575, 830, 1110];
+      for (const lx of ceilingX) {
+        const cGrad = ctx.createRadialGradient(lx, 360, 8, lx, 360, 130);
+        cGrad.addColorStop(0, 'rgba(228, 240, 235, 0.16)');
+        cGrad.addColorStop(1, 'rgba(228, 240, 235, 0)');
+        ctx.fillStyle = cGrad;
+        ctx.beginPath();
+        ctx.arc(lx, 360, 130, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -440,11 +454,13 @@ class HospitalEnvironment {
     ctx.fill();
   }
 
-  _renderProp(ctx, prop, elapsed) {
+  _renderProp(ctx, prop, elapsed, state = null) {
     ctx.save();
-    // Subtle drop shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    ctx.fillRect(prop.x + 4, prop.y + 4, prop.w, prop.h);
+    // Animated subtle swaying shadow from overhead swinging fixtures
+    const shadowShiftX = 4 + Math.sin(elapsed * 1.35) * 1.8;
+    const shadowShiftY = 4 + Math.cos(elapsed * 1.1) * 1.2;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
+    ctx.fillRect(prop.x + shadowShiftX, prop.y + shadowShiftY, prop.w, prop.h);
 
     switch (prop.type) {
       case 'bed':
@@ -468,7 +484,10 @@ class HospitalEnvironment {
         ctx.strokeStyle = 'rgba(75, 143, 126, 0.38)';
         ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
         if (prop.type === 'console') {
-          ctx.fillStyle = 'rgba(75, 180, 140, 0.55)';
+          const crtFlicker = 0.45 + 0.35 * Math.sin(elapsed * 11);
+          ctx.fillStyle = state?.powerRestored
+            ? `rgba(107, 212, 182, ${0.7 + crtFlicker * 0.2})`
+            : `rgba(75, 180, 140, ${0.28 + crtFlicker * 0.25})`;
           ctx.fillRect(prop.x + 14, prop.y + 10, 28, 14);
           ctx.fillRect(prop.x + 54, prop.y + 10, 28, 14);
           ctx.fillRect(prop.x + 94, prop.y + 10, 28, 14);
@@ -477,16 +496,31 @@ class HospitalEnvironment {
       case 'generator':
         ctx.fillStyle = '#232724';
         ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
-        ctx.strokeStyle = 'rgba(201, 169, 89, 0.48)';
+        ctx.strokeStyle = state?.generatorOnline ? 'rgba(107, 212, 182, 0.7)' : 'rgba(201, 169, 89, 0.48)';
         ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
         // Blinking status LED
-        ctx.fillStyle = Math.sin(elapsed * 5) > 0 ? '#ff3642' : '#551216';
+        ctx.fillStyle = state?.generatorOnline
+          ? '#6bd4b6'
+          : Math.sin(elapsed * 5) > 0 ? '#ff3642' : '#551216';
         ctx.fillRect(prop.x + 10, prop.y + 10, 8, 8);
+        break;
+      case 'cable_conduit':
+        ctx.fillStyle = '#1b2022';
+        ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+        ctx.strokeStyle = state?.cableRepaired ? '#6bd4b6' : 'rgba(201, 169, 89, 0.55)';
+        ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+        // Electrical spark animation when damaged
+        if (!state?.cableRepaired && Math.sin(elapsed * 19) > 0.78) {
+          ctx.fillStyle = 'rgba(255, 220, 110, 0.9)';
+          ctx.beginPath();
+          ctx.arc(prop.x + prop.w * 0.5, prop.y + prop.h * 0.5, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
         break;
       case 'breaker':
         ctx.fillStyle = '#1f2628';
         ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
-        ctx.fillStyle = '#c9a959';
+        ctx.fillStyle = state?.fuseInstalled ? '#6bd4b6' : '#c9a959';
         ctx.fillRect(prop.x + 8, prop.y + 10, 8, 8);
         break;
       case 'stairs':
@@ -2132,15 +2166,23 @@ class AtmosphereRenderer {
     this.height = height;
     this.elapsed = 0;
     this.flickerIntensity = 1;
+    this.currentDarkness = 0.82;
+    this.shakeTimer = 0;
+    this.shakeIntensity = 0;
     this.flashlightEnabled = true;
     this.fogEnabled = true;
     this.flickerEnabled = true;
-    this.dustMotes = this._createDustMotes(48);
+    this.dustMotes = this._createDustMotes(54);
 
     this.lightCanvas = document.createElement('canvas');
     this.lightCanvas.width = width;
     this.lightCanvas.height = height;
     this.lightCtx = this.lightCanvas.getContext('2d');
+  }
+
+  triggerShake(intensity = 4, duration = 0.24) {
+    this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
+    this.shakeTimer = Math.max(this.shakeTimer, duration);
   }
 
   _createDustMotes(count) {
@@ -2158,8 +2200,16 @@ class AtmosphereRenderer {
     return motes;
   }
 
-  update(dt, level) {
+  update(dt, level, isGameplay = false, lightsOn = false) {
     this.elapsed += dt;
+
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      if (this.shakeTimer === 0) this.shakeIntensity = 0;
+    }
+
+    const targetDarkness = isGameplay ? (lightsOn ? 0.24 : 0.82) : 0.76;
+    this.currentDarkness += (targetDarkness - this.currentDarkness) * Math.min(1, dt * 3.5);
 
     if (!this.flickerEnabled) {
       this.flickerIntensity = 0.85;
@@ -2185,6 +2235,19 @@ class AtmosphereRenderer {
   }
 
   render(ctx, level, pointer, player = null, isGameplay = false, hospital = null, interaction = null) {
+    ctx.save();
+
+    // Subtle Camera Shake & Walking/Breathing Sway
+    let camX = 0;
+    let camY = 0;
+    if (this.shakeTimer > 0) {
+      camX += (Math.random() - 0.5) * this.shakeIntensity * 2;
+      camY += (Math.random() - 0.5) * this.shakeIntensity * 2;
+    } else if (isGameplay && player && player.state === 'walk') {
+      camY += Math.sin(player.animTime * 2) * 0.9;
+    }
+    ctx.translate(camX, camY);
+
     // 1. Charcoal + Hospital Green Base
     const bgGrad = ctx.createRadialGradient(
       this.width * 0.5,
@@ -2207,7 +2270,8 @@ class AtmosphereRenderer {
         this.elapsed,
         this.flickerIntensity,
         interaction?.state.unlockedDoors,
-        interaction?.state.powerRestored
+        interaction?.state.powerRestored,
+        interaction?.state
       );
     } else {
       this._renderMenuCorridor(ctx, level);
@@ -2235,7 +2299,22 @@ class AtmosphereRenderer {
       player.render(ctx);
     }
 
-    // 5. Drifting Dust / Ash Motes
+    // 5. Volumetric Flashlight Beam Tint (visible light cone in fog)
+    if (this.flashlightEnabled && isGameplay && player) {
+      const range = 330;
+      const spread = 0.42;
+      const tint = ctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, range);
+      tint.addColorStop(0, 'rgba(232, 242, 236, 0.11)');
+      tint.addColorStop(1, 'rgba(232, 242, 236, 0)');
+      ctx.fillStyle = tint;
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y);
+      ctx.arc(player.x, player.y, range, player.aimAngle - spread, player.aimAngle + spread);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 6. Drifting Dust / Ash Motes
     if (this.fogEnabled) {
       const activeMotes = Math.min(this.dustMotes.length, level.dustCount);
       for (let i = 0; i < activeMotes; i += 1) {
@@ -2247,8 +2326,9 @@ class AtmosphereRenderer {
       }
     }
 
-    // 6. Dynamic Darkness & Flashlight Mask (lighter when corridor lights are switched on)
-    this._renderLightingMask(ctx, pointer, player, isGameplay, interaction?.state.lightsOn);
+    // 7. Dynamic Darkness & Flashlight Mask
+    this._renderLightingMask(ctx, pointer, player, isGameplay);
+    ctx.restore();
   }
 
   _renderMenuCorridor(ctx, level) {
@@ -2311,13 +2391,12 @@ class AtmosphereRenderer {
     ctx.restore();
   }
 
-  _renderLightingMask(ctx, pointer, player, isGameplay, lightsOn = false) {
+  _renderLightingMask(ctx, pointer, player, isGameplay) {
     const lCtx = this.lightCtx;
     lCtx.clearRect(0, 0, this.width, this.height);
 
     lCtx.globalCompositeOperation = 'source-over';
-    const darknessAlpha = isGameplay ? (lightsOn ? 0.24 : 0.8) : 0.76;
-    lCtx.fillStyle = `rgba(4, 6, 8, ${darknessAlpha})`;
+    lCtx.fillStyle = `rgba(4, 6, 8, ${this.currentDarkness})`;
     lCtx.fillRect(0, 0, this.width, this.height);
 
     if (this.flashlightEnabled) {
@@ -2441,6 +2520,7 @@ class LockedWardEngine {
       storyLines: document.querySelectorAll('#intro-story-stage .story-line'),
       introPips: document.querySelectorAll('#intro-progress .progress-pip'),
       scanlinesLayer: document.getElementById('scanlines-layer'),
+      transitionVeil: document.getElementById('screen-transition-veil'),
       settingVolume: document.getElementById('setting-volume'),
       settingVolumeVal: document.getElementById('setting-volume-val'),
       settingFog: document.getElementById('setting-fog'),
@@ -2661,10 +2741,19 @@ class LockedWardEngine {
     }
   }
 
+  _flashTransition() {
+    const veil = this._ui.transitionVeil;
+    if (!veil) return;
+    veil.classList.add('is-active');
+    setTimeout(() => veil.classList.remove('is-active'), 260);
+  }
+
   launchGameplay() {
     this._clearIntroTimers();
+    this._flashTransition();
     this.sound.startAmbience();
     this.sound.playConfirmCue();
+    this.atmosphere.triggerShake(3.5, 0.22);
     const level = this.levels.getCurrentLevel();
     this.player.setPosition(level.spawn.x, level.spawn.y);
     this.interaction.loadLevel(level);
@@ -2679,7 +2768,10 @@ class LockedWardEngine {
     clearTimeout(this.toastTimer);
     toast.textContent = message;
     toast.classList.remove('is-hidden', 'is-warning', 'is-success');
-    if (tone === 'warning') toast.classList.add('is-warning');
+    if (tone === 'warning') {
+      toast.classList.add('is-warning');
+      this.atmosphere.triggerShake(2.5, 0.16);
+    }
     if (tone === 'success') toast.classList.add('is-success');
 
     this.toastTimer = setTimeout(() => {
@@ -2868,7 +2960,7 @@ class LockedWardEngine {
       }
     }
 
-    this.atmosphere.update(dt, currentLevel);
+    this.atmosphere.update(dt, currentLevel, isGameplay, this.interaction.state.lightsOn);
     this.atmosphere.render(
       this.ctx,
       currentLevel,
