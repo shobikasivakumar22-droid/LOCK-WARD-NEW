@@ -361,7 +361,7 @@ class HospitalEnvironment {
     }
 
     // Zone Floor Accents (Emergency Cross, Generator Hazard Stripes, Exit Strip)
-    this._renderZoneAccents(ctx);
+    this._renderZoneAccents(ctx, level);
 
     // 2. Furniture & Equipment with Animated Shadows & Environmental Animations
     for (const prop of this.props) {
@@ -455,11 +455,25 @@ class HospitalEnvironment {
     }
   }
 
-  _renderZoneAccents(ctx) {
+  _renderZoneAccents(ctx, level = null) {
     // Emergency Ward Cross
     ctx.fillStyle = 'rgba(184, 29, 38, 0.16)';
     ctx.fillRect(148, 444, 14, 42);
     ctx.fillRect(134, 458, 42, 14);
+
+    // Industrial Overhead Pipes in Underground Basement (Level 4)
+    if (level?.id === 4) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(75, 118, 130, 0.26)';
+      ctx.lineWidth = 6;
+      [328, 392, 430].forEach((py) => {
+        ctx.beginPath();
+        ctx.moveTo(24, py);
+        ctx.lineTo(1256, py);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
 
     // Generator Hazard Border
     ctx.strokeStyle = 'rgba(201, 169, 89, 0.22)';
@@ -659,24 +673,34 @@ const LEVEL_BLUEPRINTS = [
   {
     id: 4,
     code: 'SECTOR-04',
-    name: 'Generator & Basement',
-    ward: 'SUB-LEVEL B1 // POWER & STORAGE',
-    ambientColor: '#091216',
+    name: 'Underground Basement',
+    ward: 'SUB-LEVEL B2 // UNDERGROUND BASEMENT',
+    ambientColor: '#070c0f',
     accentColor: '#28525d',
-    flickerRate: 0.22,
-    dustCount: 44,
-    brief: 'Failing backup generator and dark basement stairwell.',
-    spawn: { x: 700, y: 360 },
-    lockedDoors: ['door-exit'],
+    flickerRate: 0.26,
+    dustCount: 48,
+    limitedVisibility: true,
+    brief: 'Explore dark maintenance corridors, gather generator components, repair the distribution panel, and restore main power.',
+    spawn: { x: 940, y: 540 },
+    lockedDoors: ['door-generator', 'door-operating', 'door-exit'],
+    hazards: [
+      { id: 'haz-4a', x: 320, y: 360, x1: 320, y1: 360, x2: 780, y2: 360, speed: 165, radius: 16, timed: true, cycle: 3.0, activeFor: 1.9, label: 'High-Voltage Pipe Arc' },
+      { id: 'haz-4b', x: 860, y: 480, x1: 860, y1: 480, x2: 1020, y2: 480, speed: 120, radius: 15, timed: true, cycle: 2.8, activeFor: 1.7, label: 'Basement Steam Vent' },
+      { id: 'haz-4c', x: 600, y: 635, x1: 600, y1: 635, x2: 790, y2: 635, speed: 140, radius: 15, timed: false, label: 'Coolant Conduit Arc' },
+      { id: 'haz-4d', x: 880, y: 360, x1: 880, y1: 360, x2: 1180, y2: 360, speed: 175, radius: 16, timed: false, label: 'East Corridor Arc' },
+    ],
     enemyConfig: {
-      patrolSpeed: 150,
-      chaseSpeed: 180,
-      detectRange: 210,
+      patrolSpeed: 158,
+      chaseSpeed: 185,
+      detectRange: 215,
       waypoints: [
-        { x: 280, y: 360 },
-        { x: 950, y: 360 },
-        { x: 950, y: 540 },
-        { x: 950, y: 360 },
+        { x: 240, y: 360 },
+        { x: 910, y: 360 },
+        { x: 910, y: 540 },
+        { x: 910, y: 360 },
+        { x: 460, y: 360 },
+        { x: 460, y: 520 },
+        { x: 460, y: 360 },
       ],
     },
   },
@@ -846,6 +870,25 @@ class SoundEngine {
     gain.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 0.68);
+  }
+
+  playBasementRumbleCue() {
+    if (!this._ensureContext()) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(58, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.8);
+
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.88);
   }
 }
 
@@ -1483,6 +1526,22 @@ class InteractionSystem {
         return 'Unlock Maintenance & activate the Backup Electrical Panel';
       }
       return 'Unlock the Surgical Block Exit (Basement Gate) to reach Level 4';
+    }
+
+    if (levelId === 4) {
+      if (!this.inventory.hasItem('electrical_cable') || !this.inventory.hasItem('generator_fuse') || !this.inventory.hasItem('battery')) {
+        return 'Explore dark corridors & collect missing Generator Fuse, Cable, and Battery';
+      }
+      if (!this.state.fuseInstalled || !this.state.cableRepaired || !this.state.batteryConnected) {
+        return 'Repair the Main Electrical Distribution Panel & conduits in Generator Room';
+      }
+      if (!this.state.generatorOnline) {
+        return 'Activate the Main Generator (5-step startup sequence)';
+      }
+      if (!this.state.powerRestored) {
+        return 'Solve the 4x4 Advanced Circuit Puzzle at the Main Corridor Switch';
+      }
+      return 'Power restored! Unlock the Final Hospital Section (Perimeter Exit)';
     }
 
     const pct = this.getPowerPercentage();
@@ -2149,6 +2208,16 @@ class InteractionSystem {
             this.state.unlockedDoors.add(item.id);
             this.sound.playConfirmCue();
             onToast('Next section unlocked! Level 1 Complete!', 'success');
+            onStateChanged?.('level_complete');
+          }
+        } else if (levelId === 4 && item.id === 'door-exit') {
+          if (!this.state.powerRestored) {
+            this.sound.playBeatCue();
+            onToast('Final hospital section sealed — restore main power supply first.', 'warning');
+          } else {
+            this.state.unlockedDoors.add(item.id);
+            this.sound.playBasementRumbleCue();
+            onToast('Final hospital section unlocked! Proceeding to Level 5!', 'success');
             onStateChanged?.('level_complete');
           }
         } else if (levelId === 3 && item.id === 'door-operating') {
@@ -2938,7 +3007,13 @@ class AtmosphereRenderer {
       if (this.shakeTimer === 0) this.shakeIntensity = 0;
     }
 
-    const targetDarkness = isGameplay ? (lightsOn ? 0.24 : 0.82) : 0.76;
+    const targetDarkness = isGameplay
+      ? lightsOn
+        ? 0.24
+        : level?.limitedVisibility
+          ? 0.88
+          : 0.82
+      : 0.76;
     this.currentDarkness += (targetDarkness - this.currentDarkness) * Math.min(1, dt * 3.5);
 
     if (!this.flickerEnabled) {
@@ -3063,7 +3138,7 @@ class AtmosphereRenderer {
     }
 
     // 7. Dynamic Darkness & Flashlight Mask
-    this._renderLightingMask(ctx, pointer, player, isGameplay);
+    this._renderLightingMask(ctx, pointer, player, isGameplay, level, interaction?.state.lightsOn);
     ctx.restore();
   }
 
@@ -3127,7 +3202,7 @@ class AtmosphereRenderer {
     ctx.restore();
   }
 
-  _renderLightingMask(ctx, pointer, player, isGameplay) {
+  _renderLightingMask(ctx, pointer, player, isGameplay, level = null, lightsOn = false) {
     const lCtx = this.lightCtx;
     lCtx.clearRect(0, 0, this.width, this.height);
 
@@ -3148,8 +3223,8 @@ class AtmosphereRenderer {
         lCtx.arc(player.x, player.y, 110, 0, Math.PI * 2);
         lCtx.fill();
 
-        // Directional flashlight cone from player along aimAngle
-        const range = 330;
+        // Directional flashlight cone from player along aimAngle (tighter in limitedVisibility)
+        const range = level?.limitedVisibility && !lightsOn ? 270 : 330;
         const spread = 0.42;
         const cone = lCtx.createRadialGradient(player.x, player.y, 18, player.x, player.y, range);
         cone.addColorStop(0, 'rgba(0, 0, 0, 0.98)');
