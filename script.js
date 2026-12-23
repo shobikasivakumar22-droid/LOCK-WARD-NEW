@@ -146,7 +146,7 @@ class HospitalEnvironment {
     ];
   }
 
-  getColliders(level) {
+  getColliders(level, unlockedDoors = new Set()) {
     const lockedSet = new Set(level.lockedDoors || []);
     const colliders = [...this.walls];
 
@@ -155,7 +155,7 @@ class HospitalEnvironment {
     }
 
     for (const door of this.doors) {
-      if (lockedSet.has(door.id)) {
+      if (lockedSet.has(door.id) && !unlockedDoors.has(door.id)) {
         colliders.push({ x: door.x, y: door.y, w: door.w, h: door.h, type: 'locked', label: door.label });
       }
     }
@@ -163,7 +163,7 @@ class HospitalEnvironment {
     return colliders;
   }
 
-  render(ctx, level, elapsed, flickerIntensity) {
+  render(ctx, level, elapsed, flickerIntensity, unlockedDoors = new Set()) {
     const lockedSet = new Set(level.lockedDoors || []);
 
     // 1. Zone Floors & Subtle Tile Grids
@@ -212,7 +212,7 @@ class HospitalEnvironment {
 
     // 4. Doors (Locked = Emergency Red, Unlocked = Clinical Green)
     for (const door of this.doors) {
-      const isLocked = lockedSet.has(door.id);
+      const isLocked = lockedSet.has(door.id) && !unlockedDoors.has(door.id);
       ctx.fillStyle = isLocked ? '#381014' : 'rgba(34, 77, 67, 0.35)';
       ctx.fillRect(door.x, door.y, door.w, door.h);
       ctx.strokeStyle = isLocked ? 'rgba(255, 54, 66, 0.85)' : 'rgba(75, 143, 126, 0.65)';
@@ -618,6 +618,357 @@ class InputManager {
 }
 
 /**
+ * Reusable Interaction System supporting doors, switches, lockers, drawers,
+ * medical cabinets, keycards, generator panels, documents, and puzzle objects
+ * across all 5 levels.
+ */
+class InteractionSystem {
+  constructor(hospital, sound) {
+    this.hospital = hospital;
+    this.sound = sound;
+    this.items = [];
+    this.nearest = null;
+    this.state = this._createInitialState();
+  }
+
+  _createInitialState() {
+    return {
+      hasKeycard: false,
+      hasFuse: false,
+      powerRestored: false,
+      lightsOn: false,
+      puzzleStep: 0,
+      puzzleSolved: false,
+      unlockedDoors: new Set(),
+    };
+  }
+
+  loadLevel(level) {
+    this.state = this._createInitialState();
+    this.nearest = null;
+
+    const lockedSet = new Set(level.lockedDoors || []);
+    const doorItems = this.hospital.doors
+      .filter((door) => lockedSet.has(door.id))
+      .map((door) => ({
+        id: door.id,
+        type: 'door',
+        x: door.x,
+        y: door.y,
+        w: door.w,
+        h: door.h,
+        range: 56,
+        label: door.label,
+        prompt: 'Press E to interact.',
+      }));
+
+    this.items = [
+      ...doorItems,
+      {
+        id: 'keycard-sector',
+        type: 'keycard',
+        x: 332,
+        y: 92,
+        w: 28,
+        h: 18,
+        range: 64,
+        label: 'Security Access Card',
+        prompt: 'Press E to take Access Card.',
+        collected: false,
+      },
+      {
+        id: 'switch-corridor',
+        type: 'switch',
+        x: 432,
+        y: 294,
+        w: 22,
+        h: 14,
+        range: 54,
+        label: 'Corridor Breaker Switch',
+        prompt: 'Press E to flip switch.',
+      },
+      {
+        id: 'locker-security',
+        type: 'locker',
+        x: 364,
+        y: 452,
+        w: 36,
+        h: 72,
+        range: 64,
+        label: 'Security Locker',
+        prompt: 'Press E to search locker.',
+        searched: false,
+      },
+      {
+        id: 'drawer-patient',
+        type: 'drawer',
+        x: 774,
+        y: 56,
+        w: 32,
+        h: 32,
+        range: 58,
+        label: 'Nightstand Drawer',
+        prompt: 'Press E to search drawer.',
+        searched: false,
+      },
+      {
+        id: 'cabinet-nurse',
+        type: 'cabinet',
+        x: 500,
+        y: 38,
+        w: 66,
+        h: 26,
+        range: 62,
+        label: 'Medical Cabinet',
+        prompt: 'Press E to open cabinet.',
+        searched: false,
+      },
+      {
+        id: 'generator-main',
+        type: 'generator',
+        x: 632,
+        y: 522,
+        w: 128,
+        h: 76,
+        range: 82,
+        label: 'Generator Panel',
+        prompt: 'Press E to inspect generator.',
+      },
+      {
+        id: 'doc-incident',
+        type: 'document',
+        x: 560,
+        y: 116,
+        w: 26,
+        h: 22,
+        range: 64,
+        label: 'Incident Report Log',
+        prompt: 'Press E to read document.',
+        docTitle: `${level.code} — NIGHT SHIFT LOG`,
+        docBody:
+          '01:58 AM — Backup relays failed across the east wing.\n\n' +
+          'Maintenance locked the spare fuse inside the Security Lockers. ' +
+          'Without repairing the main generator in Sub-Level Power, the corridor switches and perimeter exit remain dead.\n\n' +
+          'Do not open the final exit until the Security Relay is calibrated.',
+      },
+      {
+        id: 'puzzle-relay',
+        type: 'puzzle',
+        x: 428,
+        y: 590,
+        w: 52,
+        h: 40,
+        range: 68,
+        label: 'Security Relay Puzzle',
+        prompt: 'Press E to calibrate relay.',
+      },
+    ];
+  }
+
+  update(player) {
+    let closest = null;
+    let bestDist = Infinity;
+
+    for (const item of this.items) {
+      if (item.type === 'keycard' && item.collected) continue;
+      if (item.type === 'door' && this.state.unlockedDoors.has(item.id)) continue;
+
+      const cx = item.x + item.w * 0.5;
+      const cy = item.y + item.h * 0.5;
+      const dist = Math.hypot(player.x - cx, player.y - cy);
+
+      if (dist <= item.range && dist < bestDist) {
+        bestDist = dist;
+        closest = item;
+      }
+    }
+
+    this.nearest = closest;
+  }
+
+  interact(onToast, onOpenDocument) {
+    const item = this.nearest;
+    if (!item) return;
+
+    switch (item.type) {
+      case 'keycard':
+        item.collected = true;
+        this.state.hasKeycard = true;
+        this.sound.playConfirmCue();
+        onToast('Access Card acquired.', 'success');
+        break;
+
+      case 'locker':
+        if (!item.searched) {
+          item.searched = true;
+          this.state.hasFuse = true;
+          this.sound.playConfirmCue();
+          onToast('Found Heavy-Duty Fuse inside Security Locker.', 'success');
+        } else {
+          this.sound.playBeatCue();
+          onToast('Security Locker is empty.');
+        }
+        break;
+
+      case 'drawer':
+        if (!item.searched) {
+          item.searched = true;
+          this.sound.playBeatCue();
+          onToast('Drawer searched — found note: "Generator fuse kept in Security."');
+        } else {
+          onToast('Nightstand drawer is empty.');
+        }
+        break;
+
+      case 'cabinet':
+        if (!item.searched) {
+          item.searched = true;
+          this.sound.playConfirmCue();
+          onToast('Medical cabinet searched — recovered Emergency Bandages.', 'success');
+        } else {
+          onToast('Medical cabinet is empty.');
+        }
+        break;
+
+      case 'switch':
+        if (!this.state.powerRestored) {
+          this.sound.playBeatCue();
+          onToast('Power supply unavailable.', 'warning');
+        } else {
+          this.state.lightsOn = !this.state.lightsOn;
+          this.sound.playConfirmCue();
+          onToast(
+            this.state.lightsOn ? 'Emergency corridor lights activated.' : 'Corridor lights switched off.',
+            'success'
+          );
+        }
+        break;
+
+      case 'generator':
+        if (this.state.powerRestored) {
+          onToast('Generator is already running smoothly.', 'success');
+        } else if (!this.state.hasFuse) {
+          this.sound.playBeatCue();
+          onToast('Generator requires repair.', 'warning');
+        } else {
+          this.state.powerRestored = true;
+          this.sound.playConfirmCue();
+          onToast('Fuse installed — Auxiliary power restored!', 'success');
+        }
+        break;
+
+      case 'puzzle':
+        if (!this.state.powerRestored) {
+          this.sound.playBeatCue();
+          onToast('Power supply unavailable.', 'warning');
+        } else if (this.state.puzzleSolved) {
+          onToast('Security relay already calibrated.', 'success');
+        } else {
+          this.state.puzzleStep += 1;
+          this.sound.playConfirmCue();
+          if (this.state.puzzleStep >= 3) {
+            this.state.puzzleSolved = true;
+            onToast('Security relay calibrated — Final Exit override ready!', 'success');
+          } else {
+            onToast(`Calibrating relay frequency (${this.state.puzzleStep}/3)...`);
+          }
+        }
+        break;
+
+      case 'document':
+        this.sound.playBeatCue();
+        onOpenDocument(item.docTitle, item.docBody);
+        break;
+
+      case 'door':
+        if (item.id === 'door-exit') {
+          if (!this.state.powerRestored) {
+            this.sound.playBeatCue();
+            onToast('Power supply unavailable.', 'warning');
+          } else if (!this.state.hasKeycard) {
+            this.sound.playBeatCue();
+            onToast('Door locked. Find the access card.', 'warning');
+          } else if (!this.state.puzzleSolved) {
+            this.sound.playBeatCue();
+            onToast('Exit sealed — calibrate Security Relay first.', 'warning');
+          } else {
+            this.state.unlockedDoors.add(item.id);
+            this.sound.playConfirmCue();
+            onToast('Final Perimeter Exit unlocked! Escape route clear.', 'success');
+          }
+        } else if (!this.state.hasKeycard) {
+          this.sound.playBeatCue();
+          onToast('Door locked. Find the access card.', 'warning');
+        } else {
+          this.state.unlockedDoors.add(item.id);
+          this.sound.playConfirmCue();
+          onToast(`${item.label} unlocked.`, 'success');
+        }
+        break;
+
+      default:
+        break;
+    }
+  }
+
+  renderIndicators(ctx, elapsed) {
+    // Draw visible pickups (keycard & document) on surfaces
+    for (const item of this.items) {
+      if (item.type === 'keycard' && !item.collected) {
+        const pulse = 0.65 + 0.35 * Math.sin(elapsed * 4.5);
+        ctx.save();
+        ctx.fillStyle = `rgba(90, 220, 190, ${pulse})`;
+        ctx.fillRect(item.x, item.y, item.w, item.h);
+        ctx.strokeStyle = '#e4ebe8';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(item.x, item.y, item.w, item.h);
+        ctx.restore();
+      } else if (item.type === 'document') {
+        ctx.save();
+        ctx.fillStyle = '#d4dcd8';
+        ctx.fillRect(item.x, item.y, item.w, item.h);
+        ctx.fillStyle = '#4c5955';
+        ctx.fillRect(item.x + 4, item.y + 5, item.w - 8, 2);
+        ctx.fillRect(item.x + 4, item.y + 10, item.w - 10, 2);
+        ctx.fillRect(item.x + 4, item.y + 15, item.w - 7, 2);
+        ctx.restore();
+      }
+    }
+
+    // Highlight nearest interactive object + floating [E] indicator
+    if (!this.nearest) return;
+    const item = this.nearest;
+    const cx = item.x + item.w * 0.5;
+    const cy = Math.max(36, item.y - 16 + Math.sin(elapsed * 5) * 2.5);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(107, 212, 182, 0.88)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(item.x - 3, item.y - 3, item.w + 6, item.h + 6);
+
+    const promptText = `[E] ${item.prompt}`;
+    ctx.font = '600 11px "Cascadia Code", Consolas, monospace';
+    const textW = ctx.measureText(promptText).width;
+    const pillW = textW + 18;
+    const pillH = 22;
+    const pillX = Math.max(12, Math.min(1268 - pillW, cx - pillW * 0.5));
+    const pillY = cy - pillH * 0.5;
+
+    ctx.fillStyle = 'rgba(9, 12, 14, 0.92)';
+    ctx.fillRect(pillX, pillY, pillW, pillH);
+    ctx.strokeStyle = '#4b8f7e';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(pillX, pillY, pillW, pillH);
+
+    ctx.fillStyle = '#e4ebe8';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(promptText, pillX + pillW * 0.5, pillY + pillH * 0.5 + 0.5);
+    ctx.restore();
+  }
+}
+
+/**
  * Reusable 2D Player Controller for LOCKED WARD.
  * Handles WASD/Arrow movement, smooth acceleration, directional sprite states,
  * idle/walk animation cycles, and axis-separated AABB collision resolution.
@@ -937,7 +1288,7 @@ class AtmosphereRenderer {
     }
   }
 
-  render(ctx, level, pointer, player = null, isGameplay = false, hospital = null) {
+  render(ctx, level, pointer, player = null, isGameplay = false, hospital = null, interaction = null) {
     // 1. Charcoal + Hospital Green Base
     const bgGrad = ctx.createRadialGradient(
       this.width * 0.5,
@@ -954,7 +1305,7 @@ class AtmosphereRenderer {
 
     // 2. Detailed 10-Zone Hospital Map (Gameplay) or Menu Perspective Corridor
     if (isGameplay && hospital) {
-      hospital.render(ctx, level, this.elapsed, this.flickerIntensity);
+      hospital.render(ctx, level, this.elapsed, this.flickerIntensity, interaction?.state.unlockedDoors);
     } else {
       this._renderMenuCorridor(ctx, level);
     }
@@ -973,7 +1324,10 @@ class AtmosphereRenderer {
     ctx.fillStyle = overheadGrad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // 4. Playable Character Sprite (visible in gameplay)
+    // 4. Interactive Object Indicators & Playable Character Sprite
+    if (isGameplay && interaction) {
+      interaction.renderIndicators(ctx, this.elapsed);
+    }
     if (isGameplay && player) {
       player.render(ctx);
     }
@@ -990,8 +1344,8 @@ class AtmosphereRenderer {
       }
     }
 
-    // 6. Dynamic Darkness & Flashlight Mask
-    this._renderLightingMask(ctx, pointer, player, isGameplay);
+    // 6. Dynamic Darkness & Flashlight Mask (lighter when corridor lights are switched on)
+    this._renderLightingMask(ctx, pointer, player, isGameplay, interaction?.state.lightsOn);
   }
 
   _renderMenuCorridor(ctx, level) {
@@ -1054,12 +1408,13 @@ class AtmosphereRenderer {
     ctx.restore();
   }
 
-  _renderLightingMask(ctx, pointer, player, isGameplay) {
+  _renderLightingMask(ctx, pointer, player, isGameplay, lightsOn = false) {
     const lCtx = this.lightCtx;
     lCtx.clearRect(0, 0, this.width, this.height);
 
     lCtx.globalCompositeOperation = 'source-over';
-    lCtx.fillStyle = isGameplay ? 'rgba(4, 6, 8, 0.82)' : 'rgba(5, 7, 8, 0.76)';
+    const darknessAlpha = isGameplay ? (lightsOn ? 0.38 : 0.8) : 0.76;
+    lCtx.fillStyle = `rgba(4, 6, 8, ${darknessAlpha})`;
     lCtx.fillRect(0, 0, this.width, this.height);
 
     if (this.flashlightEnabled) {
@@ -1121,11 +1476,14 @@ class LockedWardEngine {
     this.input = new InputManager(this.canvas, GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
     this.levels = new LevelManager(LEVEL_BLUEPRINTS);
     this.hospital = new HospitalEnvironment();
+    this.interaction = new InteractionSystem(this.hospital, this.sound);
     this.player = new PlayerController(this.levels.getCurrentLevel().spawn);
     this.atmosphere = new AtmosphereRenderer(GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
 
     this.activeScreen = 'main-menu';
     this.introTimers = [];
+    this.toastTimer = null;
+    this.isDocumentOpen = false;
     this.lastFrameTime = 0;
     this.fpsAccumulator = 0;
     this.fpsFrames = 0;
@@ -1149,6 +1507,16 @@ class LockedWardEngine {
       gameplaySectorBadge: document.getElementById('gameplay-sector-badge'),
       gameplayObjective: document.getElementById('gameplay-objective'),
       gameplayObjectiveText: document.getElementById('gameplay-objective-text'),
+      hudInventory: document.getElementById('hud-inventory'),
+      invPower: document.getElementById('inv-power'),
+      invFuse: document.getElementById('inv-fuse'),
+      invKeycard: document.getElementById('inv-keycard'),
+      invPuzzle: document.getElementById('inv-puzzle'),
+      interactionToast: document.getElementById('interaction-toast'),
+      documentModal: document.getElementById('document-modal'),
+      docModalTitle: document.getElementById('doc-modal-title'),
+      docModalBody: document.getElementById('doc-modal-body'),
+      btnCloseDoc: document.getElementById('btn-close-doc'),
       levelGrid: document.getElementById('level-grid'),
       selectedLevelSummary: document.getElementById('selected-level-summary'),
       btnLaunchLevel: document.getElementById('btn-launch-level'),
@@ -1278,12 +1646,25 @@ class LockedWardEngine {
     this._ui.btnStartMission?.addEventListener('click', () => this.launchGameplay());
     this._ui.btnLaunchLevel?.addEventListener('click', () => this.launchGameplay());
     this._ui.btnReturnMenu?.addEventListener('click', () => this.showScreen('main-menu'));
+    this._ui.btnCloseDoc?.addEventListener('click', () => this.closeDocumentModal());
 
     window.addEventListener('keydown', (event) => {
-      if (event.code === 'KeyF') {
+      if (event.code === 'KeyE' && this.activeScreen === 'gameplay' && !event.repeat) {
+        if (this.isDocumentOpen) {
+          this.closeDocumentModal();
+        } else {
+          this.interaction.interact(
+            (msg, tone) => this.showToast(msg, tone),
+            (title, body) => this.openDocumentModal(title, body)
+          );
+          this._syncInventoryHUD();
+        }
+      } else if (event.code === 'KeyF') {
         this.atmosphere.flashlightEnabled = !this.atmosphere.flashlightEnabled;
       } else if (event.code === 'Escape') {
-        if (this.activeScreen !== 'main-menu') {
+        if (this.isDocumentOpen) {
+          this.closeDocumentModal();
+        } else if (this.activeScreen !== 'main-menu') {
           this.showScreen('main-menu');
         }
       } else if (this.activeScreen === 'gameplay' && event.code.startsWith('Digit')) {
@@ -1291,7 +1672,9 @@ class LockedWardEngine {
         if (num >= 1 && num <= this.levels.getCount()) {
           const level = this.levels.selectLevel(num - 1);
           this.player.setPosition(level.spawn.x, level.spawn.y);
+          this.interaction.loadLevel(level);
           this._syncLevelUI();
+          this._syncInventoryHUD();
         }
       }
     });
@@ -1357,13 +1740,73 @@ class LockedWardEngine {
     this.sound.playConfirmCue();
     const level = this.levels.getCurrentLevel();
     this.player.setPosition(level.spawn.x, level.spawn.y);
+    this.interaction.loadLevel(level);
     this._syncLevelUI();
+    this._syncInventoryHUD();
     this.showScreen('gameplay');
+  }
+
+  showToast(message, tone = 'info') {
+    const toast = this._ui.interactionToast;
+    if (!toast) return;
+    clearTimeout(this.toastTimer);
+    toast.textContent = message;
+    toast.classList.remove('is-hidden', 'is-warning', 'is-success');
+    if (tone === 'warning') toast.classList.add('is-warning');
+    if (tone === 'success') toast.classList.add('is-success');
+
+    this.toastTimer = setTimeout(() => {
+      toast.classList.add('is-hidden');
+    }, 3200);
+  }
+
+  openDocumentModal(title, body) {
+    if (!this._ui.documentModal) return;
+    this.isDocumentOpen = true;
+    if (this._ui.docModalTitle) this._ui.docModalTitle.textContent = title;
+    if (this._ui.docModalBody) this._ui.docModalBody.textContent = body;
+    this._ui.documentModal.hidden = false;
+    requestAnimationFrame(() => this._ui.documentModal.classList.remove('is-hidden'));
+  }
+
+  closeDocumentModal() {
+    if (!this._ui.documentModal) return;
+    this.isDocumentOpen = false;
+    this._ui.documentModal.classList.add('is-hidden');
+    setTimeout(() => {
+      if (!this.isDocumentOpen) {
+        this._ui.documentModal.hidden = true;
+      }
+    }, 240);
+  }
+
+  _syncInventoryHUD() {
+    const st = this.interaction.state;
+    if (this._ui.invPower) {
+      this._ui.invPower.textContent = st.powerRestored ? 'POWER: ONLINE' : 'POWER: OFFLINE';
+      this._ui.invPower.classList.toggle('is-off', !st.powerRestored);
+      this._ui.invPower.classList.toggle('is-ready', st.powerRestored);
+    }
+    if (this._ui.invFuse) {
+      this._ui.invFuse.textContent = st.hasFuse ? 'FUSE: 1/1' : 'FUSE: 0/1';
+      this._ui.invFuse.classList.toggle('is-ready', st.hasFuse);
+    }
+    if (this._ui.invKeycard) {
+      this._ui.invKeycard.textContent = st.hasKeycard ? 'ACCESS CARD: 1/1' : 'ACCESS CARD: 0/1';
+      this._ui.invKeycard.classList.toggle('is-ready', st.hasKeycard);
+    }
+    if (this._ui.invPuzzle) {
+      this._ui.invPuzzle.textContent = st.puzzleSolved ? 'RELAY: CALIBRATED' : `RELAY: ${st.puzzleStep}/3`;
+      this._ui.invPuzzle.classList.toggle('is-ready', st.puzzleSolved);
+    }
   }
 
   showScreen(screenName) {
     if (screenName !== 'intro') {
       this._clearIntroTimers();
+    }
+    if (screenName !== 'gameplay') {
+      this.closeDocumentModal();
     }
     this.activeScreen = screenName;
 
@@ -1386,6 +1829,7 @@ class LockedWardEngine {
     const inGameplay = screenName === 'gameplay';
     this._ui.hudBottom?.classList.toggle('is-hidden', !inGameplay);
     this._ui.gameplayObjective?.classList.toggle('is-hidden', !inGameplay);
+    this._ui.hudInventory?.classList.toggle('is-hidden', !inGameplay);
     if (inGameplay) {
       this.canvas.focus();
     }
@@ -1441,21 +1885,34 @@ class LockedWardEngine {
     const isGameplay = this.activeScreen === 'gameplay';
 
     if (isGameplay) {
-      const colliders = this.hospital.getColliders(currentLevel);
-      this.player.update(dt, this.input, colliders, {
-        width: GAME_CONFIG.logicalWidth,
-        height: GAME_CONFIG.logicalHeight,
-      });
+      const colliders = this.hospital.getColliders(currentLevel, this.interaction.state.unlockedDoors);
+      if (!this.isDocumentOpen) {
+        this.player.update(dt, this.input, colliders, {
+          width: GAME_CONFIG.logicalWidth,
+          height: GAME_CONFIG.logicalHeight,
+        });
+      }
+      this.interaction.update(this.player);
 
       if (this._ui.gameplayObjectiveText) {
-        this._ui.gameplayObjectiveText.textContent = this.player.isBlockedByLocked
-          ? 'DOOR LOCKED — Restore auxiliary power or locate the sector keycard'
-          : `Explore ${currentLevel.name} • Restore auxiliary power & unlock the sector door`;
+        this._ui.gameplayObjectiveText.textContent = this.interaction.nearest
+          ? `${this.interaction.nearest.label} — ${this.interaction.nearest.prompt}`
+          : this.player.isBlockedByLocked
+            ? 'DOOR LOCKED — Find the Access Card or restore power'
+            : `Explore ${currentLevel.name} • Restore auxiliary power & unlock the sector door`;
       }
     }
 
     this.atmosphere.update(dt, currentLevel);
-    this.atmosphere.render(this.ctx, currentLevel, this.input.pointer, this.player, isGameplay, this.hospital);
+    this.atmosphere.render(
+      this.ctx,
+      currentLevel,
+      this.input.pointer,
+      this.player,
+      isGameplay,
+      this.hospital,
+      this.interaction
+    );
     this._updateFPS(dt);
 
     requestAnimationFrame((ts) => this._loop(ts));

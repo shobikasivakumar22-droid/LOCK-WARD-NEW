@@ -691,6 +691,137 @@ body {
   font-weight: 600;
 }
 
+/* Inventory & Power Status Pills */
+.hud-inventory {
+  position: absolute;
+  top: 2.85rem;
+  right: 1.2rem;
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.hud-inventory.is-hidden {
+  opacity: 0;
+}
+
+.inv-pill {
+  padding: 0.34rem 0.62rem;
+  background: rgba(11, 14, 17, 0.86);
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: clamp(0.58rem, 0.8vw, 0.7rem);
+  letter-spacing: 0.08em;
+  color: var(--white-muted);
+  transition: all 0.25s ease;
+}
+
+.inv-pill.is-off {
+  border-color: var(--border-red);
+  color: #f3b5b9;
+}
+
+.inv-pill.is-ready {
+  border-color: var(--hospital-green-glow);
+  color: #a9e0d1;
+  background: rgba(19, 44, 38, 0.85);
+  box-shadow: 0 0 10px rgba(75, 143, 126, 0.25);
+}
+
+/* Contextual Interaction Toast */
+.interaction-toast {
+  position: absolute;
+  bottom: 3.15rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(0);
+  z-index: 14;
+  padding: 0.55rem 1.15rem;
+  background: rgba(11, 14, 17, 0.92);
+  border: 1px solid var(--border-hospital);
+  border-left: 3px solid var(--hospital-green-glow);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: clamp(0.7rem, 0.95vw, 0.84rem);
+  letter-spacing: 0.08em;
+  color: var(--white-subtle);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.interaction-toast.is-hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
+}
+
+.interaction-toast.is-warning {
+  border-left-color: var(--emergency-red-glow);
+  color: #f7c5c8;
+}
+
+.interaction-toast.is-success {
+  border-left-color: #6bd4b6;
+  color: #c5f2e4;
+}
+
+/* Document Reader Modal */
+.document-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(4, 6, 8, 0.78);
+  backdrop-filter: blur(4px);
+  opacity: 1;
+  transition: opacity 0.24s ease;
+}
+
+.document-modal.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.document-card {
+  width: min(540px, 92%);
+  padding: 1.5rem;
+  background: #12171a;
+  border: 1px solid var(--border-hospital);
+  border-top: 2px solid var(--hospital-green-glow);
+  border-radius: 4px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+}
+
+.document-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border-hospital);
+}
+
+.document-title {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  letter-spacing: 0.12em;
+  color: var(--white-subtle);
+  margin-bottom: 0.75rem;
+}
+
+.document-body {
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--white-muted);
+  white-space: pre-line;
+}
+
 /* ==========================================================================
    Sub-Screens (Level Select, How To Play, Settings, Credits)
    ========================================================================== */

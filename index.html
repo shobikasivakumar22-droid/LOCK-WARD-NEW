@@ -290,12 +290,33 @@
         <span id="gameplay-objective-text">Explore the Admission Wing &bull; Locate auxiliary power &amp; unlock the sector door</span>
       </div>
 
+      <div id="hud-inventory" class="hud-inventory is-hidden" aria-label="Player Inventory">
+        <span id="inv-power" class="inv-pill is-off">POWER: OFFLINE</span>
+        <span id="inv-fuse" class="inv-pill">FUSE: 0/1</span>
+        <span id="inv-keycard" class="inv-pill">ACCESS CARD: 0/1</span>
+        <span id="inv-puzzle" class="inv-pill">RELAY: LOCKED</span>
+      </div>
+
+      <div id="interaction-toast" class="interaction-toast is-hidden" role="status" aria-live="polite"></div>
+
+      <!-- Document / Clue Reader Modal -->
+      <div id="document-modal" class="document-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="doc-modal-title" hidden>
+        <div class="document-card">
+          <div class="document-header">
+            <span id="doc-modal-tag" class="panel-eyebrow">RECOVERED HOSPITAL LOG</span>
+            <button type="button" id="btn-close-doc" class="btn-back">CLOSE (E)</button>
+          </div>
+          <h3 id="doc-modal-title" class="document-title">INCIDENT REPORT</h3>
+          <p id="doc-modal-body" class="document-body"></p>
+        </div>
+      </div>
+
       <footer id="hud-bottom" class="hud-bottom is-hidden">
         <span id="gameplay-sector-badge" class="sector-pill">SECTOR-01: ADMISSION WING</span>
         <span class="hud-divider" aria-hidden="true">&bull;</span>
         <span class="hint-key">WASD / ARROWS</span> Move
         <span class="hud-divider" aria-hidden="true">&bull;</span>
-        <span class="hint-key">SHIFT</span> Sprint
+        <span class="hint-key">E</span> Interact
         <span class="hud-divider" aria-hidden="true">&bull;</span>
         <span class="hint-key">F</span> Flashlight
         <span class="hud-divider" aria-hidden="true">&bull;</span>
