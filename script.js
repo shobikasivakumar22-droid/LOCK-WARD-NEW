@@ -12,12 +12,175 @@ const GAME_CONFIG = Object.freeze({
   logicalHeight: 720,
   maxDeltaSeconds: 0.05,
   storageKey: 'locked_ward_settings_v1',
+  sessionInventoryKey: 'locked_ward_session_inventory_v1',
   assetPaths: Object.freeze({
     images: 'assets/images/',
     audio: 'assets/audio/',
     sprites: 'assets/sprites/',
   }),
 });
+
+/**
+ * 7 Unique Mission Items for LOCKED WARD.
+ */
+const ITEM_CATALOG = [
+  {
+    id: 'hospital_key',
+    name: 'Hospital Key',
+    icon: '🗝️',
+    usage: 'Unlocks standard ward doors',
+    description: 'A worn brass master key stamped "ST. JUDE ADMISSIONS". Fits standard interior ward locks.',
+  },
+  {
+    id: 'security_card',
+    name: 'Security Access Card',
+    icon: '💳',
+    usage: 'Unlocks restricted sector doors',
+    description: 'Magnetic staff keycard granting clearance to Security, Operating, Generator, and Basement sectors.',
+  },
+  {
+    id: 'generator_fuse',
+    name: 'Generator Fuse',
+    icon: '⚡',
+    usage: 'Used at the Main Generator Panel',
+    description: 'Heavy-duty 60A ceramic fuse needed to restore the hospital auxiliary power grid.',
+  },
+  {
+    id: 'battery',
+    name: 'Battery',
+    icon: '🔋',
+    usage: 'Powers the Security Relay Console',
+    description: 'High-capacity lithium cell salvaged from patient monitoring equipment.',
+  },
+  {
+    id: 'electrical_cable',
+    name: 'Electrical Cable',
+    icon: '🔌',
+    usage: 'Bridges damaged generator conduits',
+    description: 'Thick insulated copper jumper cable required to complete the main generator circuit.',
+  },
+  {
+    id: 'medical_key',
+    name: 'Medical Storage Key',
+    icon: '🔑',
+    usage: 'Unlocks the Nurse Station Medical Cabinet',
+    description: 'Small silver key tagged "PHARMACY & LOCKBOX". Opens sealed medical cabinets.',
+  },
+  {
+    id: 'exit_key',
+    name: 'Emergency Exit Key',
+    icon: '🚪',
+    usage: 'Unlocks the Final Perimeter Exit',
+    description: 'Heavy-duty steel override key for the chained Final Exit gate.',
+  },
+];
+
+/**
+ * Manages unique mission item collection, inspection, and sessionStorage persistence.
+ */
+class InventorySystem {
+  constructor(catalog, sessionKey) {
+    this.catalog = catalog;
+    this.sessionKey = sessionKey;
+    this.collected = this._loadSession();
+    this.selectedId = this.collected.size > 0 ? Array.from(this.collected)[0] : null;
+  }
+
+  _loadSession() {
+    try {
+      const raw = sessionStorage.getItem(this.sessionKey);
+      if (!raw) return new Set();
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? new Set(parsed) : new Set();
+    } catch {
+      return new Set();
+    }
+  }
+
+  _saveSession() {
+    try {
+      sessionStorage.setItem(this.sessionKey, JSON.stringify(Array.from(this.collected)));
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  hasItem(id) {
+    return this.collected.has(id);
+  }
+
+  getItemDef(id) {
+    return this.catalog.find((item) => item.id === id) || null;
+  }
+
+  addItem(id) {
+    if (this.collected.has(id) || !this.getItemDef(id)) {
+      return false;
+    }
+    this.collected.add(id);
+    this.selectedId = id;
+    this._saveSession();
+    return true;
+  }
+
+  getCount() {
+    return this.collected.size;
+  }
+
+  getTotal() {
+    return this.catalog.length;
+  }
+
+  renderPanel(gridEl, inspectorEls) {
+    if (!gridEl) return;
+    gridEl.innerHTML = '';
+
+    this.catalog.forEach((item) => {
+      const isCollected = this.collected.has(item.id);
+      const isSelected = this.selectedId === item.id;
+
+      const slot = document.createElement('button');
+      slot.type = 'button';
+      slot.className = 'inv-slot';
+      if (isCollected) slot.classList.add('is-collected');
+      if (isSelected) slot.classList.add('is-selected');
+      slot.disabled = !isCollected;
+
+      slot.innerHTML = `
+        <span class="inv-slot-icon">${isCollected ? item.icon : '🔒'}</span>
+        <span class="inv-slot-name">${isCollected ? item.name : 'UNDISCOVERED'}</span>
+      `;
+
+      if (isCollected) {
+        slot.addEventListener('click', () => {
+          this.selectedId = item.id;
+          this.renderPanel(gridEl, inspectorEls);
+        });
+      }
+
+      gridEl.appendChild(slot);
+    });
+
+    const selected = this.selectedId && this.collected.has(this.selectedId)
+      ? this.getItemDef(this.selectedId)
+      : null;
+
+    if (selected) {
+      if (inspectorEls.icon) inspectorEls.icon.textContent = selected.icon;
+      if (inspectorEls.name) inspectorEls.name.textContent = selected.name.toUpperCase();
+      if (inspectorEls.status) inspectorEls.status.textContent = selected.usage;
+      if (inspectorEls.desc) inspectorEls.desc.textContent = selected.description;
+    } else {
+      if (inspectorEls.icon) inspectorEls.icon.textContent = '?';
+      if (inspectorEls.name) inspectorEls.name.textContent = 'NO ITEM SELECTED';
+      if (inspectorEls.status) inspectorEls.status.textContent = 'Select a collected item to inspect';
+      if (inspectorEls.desc) {
+        inspectorEls.desc.textContent =
+          'Explore the abandoned hospital wards and press E near drawers, lockers, desks, and trays to collect essential survival items.';
+      }
+    }
+  }
+}
 
 /**
  * Scalable 5-level registry.
@@ -623,9 +786,10 @@ class InputManager {
  * across all 5 levels.
  */
 class InteractionSystem {
-  constructor(hospital, sound) {
+  constructor(hospital, sound, inventory) {
     this.hospital = hospital;
     this.sound = sound;
+    this.inventory = inventory;
     this.items = [];
     this.nearest = null;
     this.state = this._createInitialState();
@@ -633,8 +797,6 @@ class InteractionSystem {
 
   _createInitialState() {
     return {
-      hasKeycard: false,
-      hasFuse: false,
       powerRestored: false,
       lightsOn: false,
       puzzleStep: 0,
@@ -665,8 +827,22 @@ class InteractionSystem {
     this.items = [
       ...doorItems,
       {
+        id: 'pickup-hospital-key',
+        type: 'keycard',
+        itemId: 'hospital_key',
+        x: 164,
+        y: 58,
+        w: 24,
+        h: 16,
+        range: 62,
+        label: 'Hospital Key',
+        prompt: 'Press E to take Hospital Key.',
+        collected: this.inventory.hasItem('hospital_key'),
+      },
+      {
         id: 'keycard-sector',
         type: 'keycard',
+        itemId: 'security_card',
         x: 332,
         y: 92,
         w: 28,
@@ -674,7 +850,7 @@ class InteractionSystem {
         range: 64,
         label: 'Security Access Card',
         prompt: 'Press E to take Access Card.',
-        collected: false,
+        collected: this.inventory.hasItem('security_card'),
       },
       {
         id: 'switch-corridor',
@@ -697,7 +873,7 @@ class InteractionSystem {
         range: 64,
         label: 'Security Locker',
         prompt: 'Press E to search locker.',
-        searched: false,
+        searched: this.inventory.hasItem('generator_fuse'),
       },
       {
         id: 'drawer-patient',
@@ -709,7 +885,31 @@ class InteractionSystem {
         range: 58,
         label: 'Nightstand Drawer',
         prompt: 'Press E to search drawer.',
-        searched: false,
+        searched: this.inventory.hasItem('battery'),
+      },
+      {
+        id: 'tray-emergency',
+        type: 'tray',
+        x: 266,
+        y: 466,
+        w: 44,
+        h: 34,
+        range: 62,
+        label: 'Emergency Crash Cart',
+        prompt: 'Press E to search cart.',
+        searched: this.inventory.hasItem('medical_key'),
+      },
+      {
+        id: 'crate-basement',
+        type: 'crate',
+        x: 856,
+        y: 462,
+        w: 44,
+        h: 44,
+        range: 64,
+        label: 'Basement Supply Crate',
+        prompt: 'Press E to search crate.',
+        searched: this.inventory.hasItem('electrical_cable'),
       },
       {
         id: 'cabinet-nurse',
@@ -721,7 +921,7 @@ class InteractionSystem {
         range: 62,
         label: 'Medical Cabinet',
         prompt: 'Press E to open cabinet.',
-        searched: false,
+        searched: this.inventory.hasItem('exit_key'),
       },
       {
         id: 'generator-main',
@@ -747,9 +947,9 @@ class InteractionSystem {
         docTitle: `${level.code} — NIGHT SHIFT LOG`,
         docBody:
           '01:58 AM — Backup relays failed across the east wing.\n\n' +
-          'Maintenance locked the spare fuse inside the Security Lockers. ' +
-          'Without repairing the main generator in Sub-Level Power, the corridor switches and perimeter exit remain dead.\n\n' +
-          'Do not open the final exit until the Security Relay is calibrated.',
+          'The spare Generator Fuse is in the Security Locker, and Electrical Cable is stored in the Basement. ' +
+          'A Battery from Patient Room 101 is needed to stabilize the Security Relay.\n\n' +
+          'The Emergency Exit Key is locked inside the Nurse Station Medical Cabinet.',
       },
       {
         id: 'puzzle-relay',
@@ -786,24 +986,26 @@ class InteractionSystem {
     this.nearest = closest;
   }
 
-  interact(onToast, onOpenDocument) {
+  interact(onToast, onOpenDocument, onItemCollected) {
     const item = this.nearest;
     if (!item) return;
 
     switch (item.type) {
       case 'keycard':
-        item.collected = true;
-        this.state.hasKeycard = true;
-        this.sound.playConfirmCue();
-        onToast('Access Card acquired.', 'success');
+        if (this.inventory.addItem(item.itemId)) {
+          item.collected = true;
+          this.sound.playConfirmCue();
+          onItemCollected?.();
+          onToast(`${item.label} acquired.`, 'success');
+        }
         break;
 
       case 'locker':
-        if (!item.searched) {
+        if (!item.searched && this.inventory.addItem('generator_fuse')) {
           item.searched = true;
-          this.state.hasFuse = true;
           this.sound.playConfirmCue();
-          onToast('Found Heavy-Duty Fuse inside Security Locker.', 'success');
+          onItemCollected?.();
+          onToast('Found Generator Fuse inside Security Locker.', 'success');
         } else {
           this.sound.playBeatCue();
           onToast('Security Locker is empty.');
@@ -811,22 +1013,49 @@ class InteractionSystem {
         break;
 
       case 'drawer':
-        if (!item.searched) {
+        if (!item.searched && this.inventory.addItem('battery')) {
           item.searched = true;
-          this.sound.playBeatCue();
-          onToast('Drawer searched — found note: "Generator fuse kept in Security."');
+          this.sound.playConfirmCue();
+          onItemCollected?.();
+          onToast('Found Battery inside Nightstand Drawer.', 'success');
         } else {
           onToast('Nightstand drawer is empty.');
         }
         break;
 
-      case 'cabinet':
-        if (!item.searched) {
+      case 'tray':
+        if (!item.searched && this.inventory.addItem('medical_key')) {
           item.searched = true;
           this.sound.playConfirmCue();
-          onToast('Medical cabinet searched — recovered Emergency Bandages.', 'success');
+          onItemCollected?.();
+          onToast('Found Medical Storage Key on Crash Cart.', 'success');
         } else {
+          onToast('Emergency Crash Cart is empty.');
+        }
+        break;
+
+      case 'crate':
+        if (!item.searched && this.inventory.addItem('electrical_cable')) {
+          item.searched = true;
+          this.sound.playConfirmCue();
+          onItemCollected?.();
+          onToast('Found Electrical Cable in Basement Crate.', 'success');
+        } else {
+          onToast('Supply crate is empty.');
+        }
+        break;
+
+      case 'cabinet':
+        if (item.searched) {
           onToast('Medical cabinet is empty.');
+        } else if (!this.inventory.hasItem('medical_key')) {
+          this.sound.playBeatCue();
+          onToast('Locked. Find the Medical Storage Key.', 'warning');
+        } else if (this.inventory.addItem('exit_key')) {
+          item.searched = true;
+          this.sound.playConfirmCue();
+          onItemCollected?.();
+          onToast('Unlocked Medical Cabinet — Found Emergency Exit Key!', 'success');
         }
         break;
 
@@ -847,13 +1076,13 @@ class InteractionSystem {
       case 'generator':
         if (this.state.powerRestored) {
           onToast('Generator is already running smoothly.', 'success');
-        } else if (!this.state.hasFuse) {
+        } else if (!this.inventory.hasItem('generator_fuse') || !this.inventory.hasItem('electrical_cable')) {
           this.sound.playBeatCue();
-          onToast('Generator requires repair.', 'warning');
+          onToast('Generator requires repair. (Needs Fuse & Electrical Cable)', 'warning');
         } else {
           this.state.powerRestored = true;
           this.sound.playConfirmCue();
-          onToast('Fuse installed — Auxiliary power restored!', 'success');
+          onToast('Fuse & Cable installed — Auxiliary power restored!', 'success');
         }
         break;
 
@@ -861,6 +1090,9 @@ class InteractionSystem {
         if (!this.state.powerRestored) {
           this.sound.playBeatCue();
           onToast('Power supply unavailable.', 'warning');
+        } else if (!this.inventory.hasItem('battery')) {
+          this.sound.playBeatCue();
+          onToast('Relay unpowered — Battery required.', 'warning');
         } else if (this.state.puzzleSolved) {
           onToast('Security relay already calibrated.', 'success');
         } else {
@@ -885,9 +1117,9 @@ class InteractionSystem {
           if (!this.state.powerRestored) {
             this.sound.playBeatCue();
             onToast('Power supply unavailable.', 'warning');
-          } else if (!this.state.hasKeycard) {
+          } else if (!this.inventory.hasItem('exit_key')) {
             this.sound.playBeatCue();
-            onToast('Door locked. Find the access card.', 'warning');
+            onToast('Door locked. Find the Emergency Exit Key.', 'warning');
           } else if (!this.state.puzzleSolved) {
             this.sound.playBeatCue();
             onToast('Exit sealed — calibrate Security Relay first.', 'warning');
@@ -896,7 +1128,16 @@ class InteractionSystem {
             this.sound.playConfirmCue();
             onToast('Final Perimeter Exit unlocked! Escape route clear.', 'success');
           }
-        } else if (!this.state.hasKeycard) {
+        } else if (item.id === 'door-entrance') {
+          if (!this.inventory.hasItem('hospital_key') && !this.inventory.hasItem('security_card')) {
+            this.sound.playBeatCue();
+            onToast('Door locked. Find the Hospital Key.', 'warning');
+          } else {
+            this.state.unlockedDoors.add(item.id);
+            this.sound.playConfirmCue();
+            onToast(`${item.label} unlocked.`, 'success');
+          }
+        } else if (!this.inventory.hasItem('security_card')) {
           this.sound.playBeatCue();
           onToast('Door locked. Find the access card.', 'warning');
         } else {
@@ -1476,7 +1717,8 @@ class LockedWardEngine {
     this.input = new InputManager(this.canvas, GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
     this.levels = new LevelManager(LEVEL_BLUEPRINTS);
     this.hospital = new HospitalEnvironment();
-    this.interaction = new InteractionSystem(this.hospital, this.sound);
+    this.inventory = new InventorySystem(ITEM_CATALOG, GAME_CONFIG.sessionInventoryKey);
+    this.interaction = new InteractionSystem(this.hospital, this.sound, this.inventory);
     this.player = new PlayerController(this.levels.getCurrentLevel().spawn);
     this.atmosphere = new AtmosphereRenderer(GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
 
@@ -1484,6 +1726,7 @@ class LockedWardEngine {
     this.introTimers = [];
     this.toastTimer = null;
     this.isDocumentOpen = false;
+    this.isInventoryOpen = false;
     this.lastFrameTime = 0;
     this.fpsAccumulator = 0;
     this.fpsFrames = 0;
@@ -1509,9 +1752,16 @@ class LockedWardEngine {
       gameplayObjectiveText: document.getElementById('gameplay-objective-text'),
       hudInventory: document.getElementById('hud-inventory'),
       invPower: document.getElementById('inv-power'),
-      invFuse: document.getElementById('inv-fuse'),
-      invKeycard: document.getElementById('inv-keycard'),
+      invCount: document.getElementById('inv-count'),
       invPuzzle: document.getElementById('inv-puzzle'),
+      btnToggleInventory: document.getElementById('btn-toggle-inventory'),
+      btnCloseInventory: document.getElementById('btn-close-inventory'),
+      inventoryPanel: document.getElementById('inventory-panel'),
+      inventoryGrid: document.getElementById('inventory-grid'),
+      inspectorIcon: document.getElementById('inspector-icon'),
+      inspectorName: document.getElementById('inspector-name'),
+      inspectorStatus: document.getElementById('inspector-status'),
+      inspectorDesc: document.getElementById('inspector-desc'),
       interactionToast: document.getElementById('interaction-toast'),
       documentModal: document.getElementById('document-modal'),
       docModalTitle: document.getElementById('doc-modal-title'),
@@ -1647,23 +1897,32 @@ class LockedWardEngine {
     this._ui.btnLaunchLevel?.addEventListener('click', () => this.launchGameplay());
     this._ui.btnReturnMenu?.addEventListener('click', () => this.showScreen('main-menu'));
     this._ui.btnCloseDoc?.addEventListener('click', () => this.closeDocumentModal());
+    this._ui.btnToggleInventory?.addEventListener('click', () => this.toggleInventoryPanel());
+    this._ui.btnCloseInventory?.addEventListener('click', () => this.toggleInventoryPanel(false));
 
     window.addEventListener('keydown', (event) => {
       if (event.code === 'KeyE' && this.activeScreen === 'gameplay' && !event.repeat) {
         if (this.isDocumentOpen) {
           this.closeDocumentModal();
-        } else {
+        } else if (!this.isInventoryOpen) {
           this.interaction.interact(
             (msg, tone) => this.showToast(msg, tone),
-            (title, body) => this.openDocumentModal(title, body)
+            (title, body) => this.openDocumentModal(title, body),
+            () => this._pulseInventoryPill()
           );
           this._syncInventoryHUD();
+        }
+      } else if (event.code === 'KeyI' && this.activeScreen === 'gameplay' && !event.repeat) {
+        if (!this.isDocumentOpen) {
+          this.toggleInventoryPanel();
         }
       } else if (event.code === 'KeyF') {
         this.atmosphere.flashlightEnabled = !this.atmosphere.flashlightEnabled;
       } else if (event.code === 'Escape') {
         if (this.isDocumentOpen) {
           this.closeDocumentModal();
+        } else if (this.isInventoryOpen) {
+          this.toggleInventoryPanel(false);
         } else if (this.activeScreen !== 'main-menu') {
           this.showScreen('main-menu');
         }
@@ -1780,6 +2039,37 @@ class LockedWardEngine {
     }, 240);
   }
 
+  toggleInventoryPanel(forceState) {
+    if (!this._ui.inventoryPanel) return;
+    this.isInventoryOpen = typeof forceState === 'boolean' ? forceState : !this.isInventoryOpen;
+
+    if (this.isInventoryOpen) {
+      this.inventory.renderPanel(this._ui.inventoryGrid, {
+        icon: this._ui.inspectorIcon,
+        name: this._ui.inspectorName,
+        status: this._ui.inspectorStatus,
+        desc: this._ui.inspectorDesc,
+      });
+      this._ui.inventoryPanel.hidden = false;
+      requestAnimationFrame(() => this._ui.inventoryPanel.classList.remove('is-hidden'));
+    } else {
+      this._ui.inventoryPanel.classList.add('is-hidden');
+      setTimeout(() => {
+        if (!this.isInventoryOpen) {
+          this._ui.inventoryPanel.hidden = true;
+        }
+      }, 240);
+    }
+  }
+
+  _pulseInventoryPill() {
+    const pill = this._ui.invCount;
+    if (!pill) return;
+    pill.classList.remove('is-pulse');
+    void pill.offsetWidth;
+    pill.classList.add('is-pulse');
+  }
+
   _syncInventoryHUD() {
     const st = this.interaction.state;
     if (this._ui.invPower) {
@@ -1787,13 +2077,10 @@ class LockedWardEngine {
       this._ui.invPower.classList.toggle('is-off', !st.powerRestored);
       this._ui.invPower.classList.toggle('is-ready', st.powerRestored);
     }
-    if (this._ui.invFuse) {
-      this._ui.invFuse.textContent = st.hasFuse ? 'FUSE: 1/1' : 'FUSE: 0/1';
-      this._ui.invFuse.classList.toggle('is-ready', st.hasFuse);
-    }
-    if (this._ui.invKeycard) {
-      this._ui.invKeycard.textContent = st.hasKeycard ? 'ACCESS CARD: 1/1' : 'ACCESS CARD: 0/1';
-      this._ui.invKeycard.classList.toggle('is-ready', st.hasKeycard);
+    if (this._ui.invCount) {
+      const count = this.inventory.getCount();
+      this._ui.invCount.textContent = `ITEMS: ${count} / ${this.inventory.getTotal()}`;
+      this._ui.invCount.classList.toggle('is-ready', count > 0);
     }
     if (this._ui.invPuzzle) {
       this._ui.invPuzzle.textContent = st.puzzleSolved ? 'RELAY: CALIBRATED' : `RELAY: ${st.puzzleStep}/3`;
@@ -1807,6 +2094,7 @@ class LockedWardEngine {
     }
     if (screenName !== 'gameplay') {
       this.closeDocumentModal();
+      this.toggleInventoryPanel(false);
     }
     this.activeScreen = screenName;
 
@@ -1886,7 +2174,7 @@ class LockedWardEngine {
 
     if (isGameplay) {
       const colliders = this.hospital.getColliders(currentLevel, this.interaction.state.unlockedDoors);
-      if (!this.isDocumentOpen) {
+      if (!this.isDocumentOpen && !this.isInventoryOpen) {
         this.player.update(dt, this.input, colliders, {
           width: GAME_CONFIG.logicalWidth,
           height: GAME_CONFIG.logicalHeight,

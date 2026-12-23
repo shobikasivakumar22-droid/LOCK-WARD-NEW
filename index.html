@@ -292,12 +292,38 @@
 
       <div id="hud-inventory" class="hud-inventory is-hidden" aria-label="Player Inventory">
         <span id="inv-power" class="inv-pill is-off">POWER: OFFLINE</span>
-        <span id="inv-fuse" class="inv-pill">FUSE: 0/1</span>
-        <span id="inv-keycard" class="inv-pill">ACCESS CARD: 0/1</span>
-        <span id="inv-puzzle" class="inv-pill">RELAY: LOCKED</span>
+        <span id="inv-count" class="inv-pill">ITEMS: 0 / 7</span>
+        <span id="inv-puzzle" class="inv-pill">RELAY: 0/3</span>
+        <button type="button" id="btn-toggle-inventory" class="inv-pill inv-btn">INVENTORY (I)</button>
       </div>
 
       <div id="interaction-toast" class="interaction-toast is-hidden" role="status" aria-live="polite"></div>
+
+      <!-- Organized Inventory & Item Inspection Panel -->
+      <div id="inventory-panel" class="inventory-panel is-hidden" role="dialog" aria-modal="true" aria-labelledby="inv-panel-title" hidden>
+        <div class="inventory-card">
+          <div class="inventory-header">
+            <div>
+              <span class="panel-eyebrow">SURVIVOR PACK // SESSION SAVED</span>
+              <h3 id="inv-panel-title" class="document-title">INVENTORY</h3>
+            </div>
+            <button type="button" id="btn-close-inventory" class="btn-back">CLOSE (I)</button>
+          </div>
+
+          <div class="inventory-body">
+            <div id="inventory-grid" class="inventory-grid" role="listbox" aria-label="Collected Items"></div>
+
+            <aside id="inventory-inspector" class="inventory-inspector" aria-live="polite">
+              <div id="inspector-icon" class="inspector-icon">?</div>
+              <h4 id="inspector-name" class="inspector-name">NO ITEM SELECTED</h4>
+              <span id="inspector-status" class="inspector-status">Select a collected item to inspect</span>
+              <p id="inspector-desc" class="inspector-desc">
+                Explore the abandoned hospital wards and press E near drawers, lockers, desks, and trays to collect essential survival items.
+              </p>
+            </aside>
+          </div>
+        </div>
+      </div>
 
       <!-- Document / Clue Reader Modal -->
       <div id="document-modal" class="document-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="doc-modal-title" hidden>
@@ -317,6 +343,8 @@
         <span class="hint-key">WASD / ARROWS</span> Move
         <span class="hud-divider" aria-hidden="true">&bull;</span>
         <span class="hint-key">E</span> Interact
+        <span class="hud-divider" aria-hidden="true">&bull;</span>
+        <span class="hint-key">I</span> Inventory
         <span class="hud-divider" aria-hidden="true">&bull;</span>
         <span class="hint-key">F</span> Flashlight
         <span class="hud-divider" aria-hidden="true">&bull;</span>
