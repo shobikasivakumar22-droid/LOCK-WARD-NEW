@@ -600,24 +600,29 @@ const LEVEL_BLUEPRINTS = [
   {
     id: 2,
     code: 'SECTOR-02',
-    name: 'Isolation Corridor',
-    ward: 'WARD 02 // QUARANTINE CELLS',
-    ambientColor: '#0b1416',
+    name: 'Isolation Ward',
+    ward: 'WARD 02 // ISOLATION WARD',
+    ambientColor: '#091115',
     accentColor: '#26534e',
-    flickerRate: 0.14,
-    dustCount: 34,
-    brief: 'Patient rooms and security wing with erratic power relays.',
-    spawn: { x: 575, y: 360 },
-    lockedDoors: ['door-operating', 'door-generator', 'door-basement', 'door-exit'],
+    flickerRate: 0.16,
+    dustCount: 36,
+    brief: 'Navigate moving electrical hazards, find the Security Access Card, restore wing power, and unlock the Isolation Exit.',
+    spawn: { x: 750, y: 200 },
+    lockedDoors: ['door-security', 'door-operating', 'door-generator', 'door-basement', 'door-exit'],
+    hazards: [
+      { id: 'haz-1', x: 340, y: 360, x1: 340, y1: 360, x2: 820, y2: 360, speed: 135, radius: 15, label: 'Live Arc Sweeper' },
+      { id: 'haz-2', x: 510, y: 180, x1: 510, y1: 180, x2: 510, y2: 460, speed: 110, radius: 15, label: 'Overloaded Conduit' },
+      { id: 'haz-3', x: 880, y: 360, x1: 880, y1: 360, x2: 1160, y2: 360, speed: 150, radius: 15, label: 'East Corridor Arc' },
+    ],
     enemyConfig: {
-      patrolSpeed: 125,
-      chaseSpeed: 162,
-      detectRange: 185,
+      patrolSpeed: 135,
+      chaseSpeed: 170,
+      detectRange: 195,
       waypoints: [
-        { x: 240, y: 360 },
-        { x: 756, y: 360 },
-        { x: 756, y: 200 },
-        { x: 756, y: 360 },
+        { x: 260, y: 360 },
+        { x: 900, y: 360 },
+        { x: 900, y: 190 },
+        { x: 900, y: 360 },
       ],
     },
   },
@@ -1420,6 +1425,23 @@ class InteractionSystem {
   }
 
   getNextObjective(levelName) {
+    const levelId = this.activeLevel?.id || 1;
+    if (levelId === 2) {
+      if (!this.inventory.hasItem('security_card')) {
+        return 'Explore Isolation Ward & find the Security Access Card at Reception';
+      }
+      if (!this.state.generatorOnline) {
+        return 'Solve the Electrical Circuit Puzzle at the Main Corridor Breaker Switch';
+      }
+      if (!this.state.unlockedDoors.has('door-security')) {
+        return 'Swipe the Security Access Card to unlock the Security Room';
+      }
+      if (!this.state.powerRestored) {
+        return 'Authorize the Security Terminal inside Security Room to restore electricity';
+      }
+      return 'Reach and unlock the Isolation Ward Exit (Basement Gate)';
+    }
+
     const pct = this.getPowerPercentage();
     if (!this.state.fuseInstalled || !this.state.cableRepaired || !this.state.batteryConnected) {
       return `Restore Electricity (${pct}%) — Install Fuse, Repair Cable & Connect Battery in Generator Room`;
@@ -1742,6 +1764,34 @@ class InteractionSystem {
         break;
 
       case 'switch':
+        if (levelId === 2) {
+          if (this.state.generatorOnline) {
+            this.state.lightsOn = !this.state.lightsOn;
+            this.sound.playConfirmCue();
+            onToast(this.state.lightsOn ? 'Corridor lights ON.' : 'Corridor lights dimmed.');
+            onStateChanged?.();
+          } else {
+            this.puzzles.open(
+              {
+                type: 'circuit',
+                levelId,
+                tag: 'ISOLATION ELECTRICAL CIRCUIT',
+                title: 'ISOLATION GRID CIRCUIT',
+                instructions: 'Rotate the 3x3 circuit nodes to route power to the Security Wing.',
+              },
+              () => {
+                this.state.fuseInstalled = true;
+                this.state.cableRepaired = true;
+                this.state.batteryConnected = true;
+                this.state.generatorOnline = true;
+                onToast('Circuit restored (80%)! Unlock the Security Room with your Access Card.', 'success');
+                onStateChanged?.();
+              }
+            );
+          }
+          break;
+        }
+
         if (levelId === 1) {
           if (!this.state.fuseInstalled) {
             this.sound.playBeatCue();
@@ -1881,6 +1931,33 @@ class InteractionSystem {
         break;
 
       case 'puzzle':
+        if (levelId === 2) {
+          if (!this.state.generatorOnline) {
+            this.sound.playBeatCue();
+            onToast('Power supply unavailable. Solve the Corridor Circuit Puzzle first.', 'warning');
+          } else if (this.state.puzzleSolved) {
+            onToast('Isolation Ward power already restored.', 'success');
+          } else {
+            this.puzzles.open(
+              {
+                type: 'password',
+                levelId,
+                tag: 'ISOLATION SECURITY TERMINAL',
+                title: 'WING POWER OVERRIDE',
+                instructions: 'Enter the Isolation Ward passcode on the terminal keypad and press OK.',
+              },
+              () => {
+                this.state.puzzleSolved = true;
+                this.state.powerRestored = true;
+                this.state.lightsOn = true;
+                onToast('Isolation electricity 100% restored! Hazards neutralized — Exit unlocked!', 'success');
+                onStateChanged?.();
+              }
+            );
+          }
+          break;
+        }
+
         if (!this.state.powerRestored) {
           this.sound.playBeatCue();
           onToast('Power supply unavailable.', 'warning');
@@ -1972,6 +2049,19 @@ class InteractionSystem {
             this.state.unlockedDoors.add(item.id);
             this.sound.playConfirmCue();
             onToast('Next section unlocked! Level 1 Complete!', 'success');
+            onStateChanged?.('level_complete');
+          }
+        } else if (levelId === 2 && item.id === 'door-basement') {
+          if (!this.state.powerRestored) {
+            this.sound.playBeatCue();
+            onToast('Isolation Exit sealed — restore wing electricity in Security Room first.', 'warning');
+          } else if (!this.inventory.hasItem('security_card')) {
+            this.sound.playBeatCue();
+            onToast('Door locked. Find the Security Access Card.', 'warning');
+          } else {
+            this.state.unlockedDoors.add(item.id);
+            this.sound.playConfirmCue();
+            onToast('Isolation Ward Exit unlocked! Level 2 Complete!', 'success');
             onStateChanged?.('level_complete');
           }
         } else if (!this.inventory.hasItem('security_card')) {
@@ -2262,6 +2352,89 @@ class SecurityEntity {
     }
 
     ctx.restore();
+  }
+}
+
+/**
+ * Moving Environmental Hazards (Live Electrical Arcs / Overloaded Conduits).
+ * Creates competing hazard patterns in Level 2+ with fair grace cooldowns.
+ */
+class HazardSystem {
+  constructor(sound, atmosphere) {
+    this.sound = sound;
+    this.atmosphere = atmosphere;
+    this.hazards = [];
+    this.hitCooldown = 0;
+    this.elapsed = 0;
+  }
+
+  loadLevel(level) {
+    this.hitCooldown = 0;
+    this.hazards = (level.hazards || []).map((h) => ({
+      ...h,
+      x: h.x1,
+      y: h.y1,
+      dir: 1,
+    }));
+  }
+
+  update(dt, player, powerRestored, onHit) {
+    this.elapsed += dt;
+    if (this.hitCooldown > 0) {
+      this.hitCooldown = Math.max(0, this.hitCooldown - dt);
+    }
+
+    // Hazards calm down once full wing power is restored
+    if (powerRestored) return;
+
+    for (const h of this.hazards) {
+      const tx = h.dir === 1 ? h.x2 : h.x1;
+      const ty = h.dir === 1 ? h.y2 : h.y1;
+      const dx = tx - h.x;
+      const dy = ty - h.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < 4) {
+        h.dir *= -1;
+      } else {
+        h.x += (dx / dist) * h.speed * dt;
+        h.y += (dy / dist) * h.speed * dt;
+      }
+
+      if (!player.isHidden && this.hitCooldown <= 0) {
+        const pDist = Math.hypot(player.x - h.x, player.y - h.y);
+        if (pDist < h.radius + player.radius - 2) {
+          this.hitCooldown = 1.8;
+          this.sound.playWarningCue();
+          this.atmosphere.triggerShake(4, 0.25);
+          onHit?.(h.label);
+        }
+      }
+    }
+  }
+
+  render(ctx, powerRestored) {
+    if (powerRestored || this.hazards.length === 0) return;
+
+    for (const h of this.hazards) {
+      ctx.save();
+      const pulse = 0.65 + 0.35 * Math.sin(this.elapsed * 14);
+      const grad = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, h.radius * 2.1);
+      grad.addColorStop(0, `rgba(255, 210, 90, ${0.75 * pulse})`);
+      grad.addColorStop(0.5, `rgba(255, 54, 66, ${0.42 * pulse})`);
+      grad.addColorStop(1, 'rgba(255, 54, 66, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.radius * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffdf7e';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.radius * 0.65, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 
@@ -2646,7 +2819,7 @@ class AtmosphereRenderer {
     }
   }
 
-  render(ctx, level, pointer, player = null, isGameplay = false, hospital = null, interaction = null, enemy = null) {
+  render(ctx, level, pointer, player = null, isGameplay = false, hospital = null, interaction = null, enemy = null, hazards = null) {
     ctx.save();
 
     // Subtle Camera Shake & Walking/Breathing Sway
@@ -2703,9 +2876,12 @@ class AtmosphereRenderer {
     ctx.fillStyle = overheadGrad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // 4. Interactive Object Indicators, Security Entity & Playable Character Sprite
+    // 4. Interactive Object Indicators, Moving Hazards, Security Entity & Player
     if (isGameplay && interaction) {
       interaction.renderIndicators(ctx, this.elapsed);
+    }
+    if (isGameplay && hazards) {
+      hazards.render(ctx, interaction?.state.powerRestored);
     }
     if (isGameplay && enemy) {
       enemy.render(ctx);
@@ -2879,6 +3055,7 @@ class LockedWardEngine {
     this.player = new PlayerController(this.levels.getCurrentLevel().spawn);
     this.atmosphere = new AtmosphereRenderer(GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
     this.enemy = new SecurityEntity(this.sound);
+    this.hazards = new HazardSystem(this.sound, this.atmosphere);
     this.horrorEvents = new HorrorEventSystem(this.sound, this.atmosphere);
 
     this.activeScreen = 'main-menu';
@@ -3161,6 +3338,7 @@ class LockedWardEngine {
           this.player.setPosition(level.spawn.x, level.spawn.y);
           this.interaction.loadLevel(level);
           this.enemy.loadLevel(level);
+          this.hazards.loadLevel(level);
           this.horrorEvents.reset();
           this._syncLevelUI();
           this._syncInventoryHUD();
@@ -3379,6 +3557,7 @@ class LockedWardEngine {
     this.togglePause(false);
     this.interaction.loadLevel(level);
     this.enemy.loadLevel(level);
+    this.hazards.loadLevel(level);
     this.horrorEvents.reset();
     this._syncLevelUI();
     this._syncInventoryHUD();
@@ -3641,6 +3820,17 @@ class LockedWardEngine {
             this._syncInventoryHUD();
           },
         });
+        this.hazards.update(dt, this.player, this.interaction.state.powerRestored, (hazardLabel) => {
+          this.playerHealth = Math.max(0, this.playerHealth - 20);
+          if (this.playerHealth <= 0) {
+            this.playerHealth = 100;
+            this.player.setPosition(currentLevel.spawn.x, currentLevel.spawn.y);
+            this.showToast(`CRITICAL SHOCK (${hazardLabel}) — Returned to entry.`, 'warning');
+          } else {
+            this.showToast(`ELECTRICAL SHOCK: ${hazardLabel} (-20% Vitals)`, 'warning');
+          }
+          this._syncInventoryHUD();
+        });
         this.horrorEvents.update(dt, (msg) => this.showToast(msg));
       }
       this.interaction.update(this.player);
@@ -3666,7 +3856,8 @@ class LockedWardEngine {
       isGameplay,
       this.hospital,
       this.interaction,
-      this.enemy
+      this.enemy,
+      this.hazards
     );
     this._updateFPS(dt);
 
