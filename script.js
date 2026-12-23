@@ -629,25 +629,30 @@ const LEVEL_BLUEPRINTS = [
   {
     id: 3,
     code: 'SECTOR-03',
-    name: 'Surgical Theater',
-    ward: 'WARD 03 // OPERATING BLOCK B',
-    ambientColor: '#130f11',
+    name: 'Surgical Block',
+    ward: 'WARD 03 // SURGICAL BLOCK',
+    ambientColor: '#130c0e',
     accentColor: '#8f1d24',
     flickerRate: 0.18,
     dustCount: 38,
-    brief: 'Abandoned operating lamps, instrument trays, and locked scrub doors.',
-    spawn: { x: 1110, y: 360 },
-    lockedDoors: ['door-generator', 'door-basement', 'door-exit'],
+    brief: 'Navigate timed surgical hazards, unlock the Operating Room, solve the 4x4 circuit, and activate the backup panel.',
+    spawn: { x: 620, y: 360 },
+    lockedDoors: ['door-operating', 'door-generator', 'door-basement', 'door-exit'],
+    hazards: [
+      { id: 'haz-3a', x: 380, y: 360, x1: 380, y1: 360, x2: 760, y2: 360, speed: 155, radius: 16, timed: true, cycle: 3.4, activeFor: 2.0, label: 'Timed Sterilizer Arc' },
+      { id: 'haz-3b', x: 860, y: 360, x1: 860, y1: 360, x2: 1160, y2: 360, speed: 165, radius: 16, timed: true, cycle: 3.0, activeFor: 1.8, label: 'Surgical Laser Sweep' },
+      { id: 'haz-3c', x: 1090, y: 240, x1: 1030, y1: 240, x2: 1190, y2: 240, speed: 120, radius: 15, timed: false, label: 'Exposed OR Conduit' },
+    ],
     enemyConfig: {
-      patrolSpeed: 138,
-      chaseSpeed: 172,
-      detectRange: 198,
+      patrolSpeed: 148,
+      chaseSpeed: 178,
+      detectRange: 208,
       waypoints: [
-        { x: 180, y: 360 },
-        { x: 580, y: 360 },
-        { x: 580, y: 210 },
-        { x: 580, y: 360 },
-        { x: 960, y: 360 },
+        { x: 220, y: 360 },
+        { x: 520, y: 360 },
+        { x: 520, y: 180 },
+        { x: 520, y: 360 },
+        { x: 1080, y: 360 },
       ],
     },
   },
@@ -822,6 +827,25 @@ class SoundEngine {
     gain.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 0.36);
+  }
+
+  playPowerSurgeCue() {
+    if (!this._ensureContext()) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(85, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.55);
+
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.68);
   }
 }
 
@@ -1442,6 +1466,25 @@ class InteractionSystem {
       return 'Reach and unlock the Isolation Ward Exit (Basement Gate)';
     }
 
+    if (levelId === 3) {
+      if (!this.inventory.hasItem('medical_key')) {
+        return 'Explore Surgical Block & locate the Operating Room Key on the Crash Cart';
+      }
+      if (!this.state.unlockedDoors.has('door-operating')) {
+        return 'Unlock the Operating Room (North-East) with the Operating Room Key';
+      }
+      if (!this.inventory.hasItem('generator_fuse')) {
+        return 'Find the hidden Electrical Fuse in the Security Locker';
+      }
+      if (!this.state.generatorOnline) {
+        return 'Solve the 4x4 Power Circuit Puzzle at the Main Corridor Switch';
+      }
+      if (!this.state.powerRestored) {
+        return 'Unlock Maintenance & activate the Backup Electrical Panel';
+      }
+      return 'Unlock the Surgical Block Exit (Basement Gate) to reach Level 4';
+    }
+
     const pct = this.getPowerPercentage();
     if (!this.state.fuseInstalled || !this.state.cableRepaired || !this.state.batteryConnected) {
       return `Restore Electricity (${pct}%) — Install Fuse, Repair Cable & Connect Battery in Generator Room`;
@@ -1764,6 +1807,35 @@ class InteractionSystem {
         break;
 
       case 'switch':
+        if (levelId === 3) {
+          if (this.state.generatorOnline) {
+            this.state.lightsOn = !this.state.lightsOn;
+            this.sound.playConfirmCue();
+            onToast(this.state.lightsOn ? 'Surgical corridor lights ON.' : 'Lights dimmed.');
+            onStateChanged?.();
+          } else {
+            this.puzzles.open(
+              {
+                type: 'circuit',
+                levelId,
+                tag: 'MULTI-STEP POWER CIRCUIT',
+                title: 'SURGICAL BLOCK 4x4 GRID',
+                instructions: 'Rotate the 4x4 circuit nodes to connect the top-left source to the bottom-right output.',
+              },
+              () => {
+                this.state.cableRepaired = true;
+                this.state.batteryConnected = true;
+                this.state.generatorOnline = true;
+                this.state.unlockedDoors.add('door-generator');
+                this.sound.playPowerSurgeCue();
+                onToast('4x4 Circuit solved! Maintenance Room unlocked — activate Backup Panel.', 'success');
+                onStateChanged?.();
+              }
+            );
+          }
+          break;
+        }
+
         if (levelId === 2) {
           if (this.state.generatorOnline) {
             this.state.lightsOn = !this.state.lightsOn;
@@ -1855,6 +1927,34 @@ class InteractionSystem {
         break;
 
       case 'fuse_box':
+        if (levelId === 3) {
+          if (this.state.powerRestored) {
+            onToast('Backup electrical panel already active.', 'success');
+          } else if (!this.inventory.hasItem('generator_fuse')) {
+            this.sound.playBeatCue();
+            onToast('Backup panel missing fuse. Find the Electrical Fuse in Security Locker.', 'warning');
+          } else {
+            this.puzzles.open(
+              {
+                type: 'fuse_box',
+                levelId,
+                tag: 'BACKUP ELECTRICAL PANEL',
+                title: 'SURGICAL BACKUP PANEL',
+                instructions: 'Balance all 5 fuse slots to their required amperage to activate Surgical Block backup power.',
+              },
+              () => {
+                this.state.fuseInstalled = true;
+                this.state.powerRestored = true;
+                this.state.lightsOn = true;
+                this.sound.playPowerSurgeCue();
+                onToast('Backup Electrical Panel active! Timed hazards neutralized — Exit ready!', 'success');
+                onStateChanged?.();
+              }
+            );
+          }
+          break;
+        }
+
         if (this.state.fuseInstalled) {
           onToast('Fuses already installed (20% complete).', 'success');
         } else if (!this.inventory.hasItem('generator_fuse')) {
@@ -2049,6 +2149,36 @@ class InteractionSystem {
             this.state.unlockedDoors.add(item.id);
             this.sound.playConfirmCue();
             onToast('Next section unlocked! Level 1 Complete!', 'success');
+            onStateChanged?.('level_complete');
+          }
+        } else if (levelId === 3 && item.id === 'door-operating') {
+          if (!this.inventory.hasItem('medical_key')) {
+            this.sound.playBeatCue();
+            onToast('Operating Room locked. Find the Operating Room Key on the Crash Cart.', 'warning');
+          } else {
+            this.puzzles.open(
+              {
+                type: 'key_tumbler',
+                levelId,
+                tag: 'OPERATING ROOM LOCK',
+                title: 'OPERATING ROOM ACCESS',
+                instructions: 'Engage all 5 lock pins in ascending order to unlock the Operating Room.',
+              },
+              () => {
+                this.state.unlockedDoors.add(item.id);
+                onToast('Operating Room unlocked!', 'success');
+                onStateChanged?.();
+              }
+            );
+          }
+        } else if (levelId === 3 && item.id === 'door-basement') {
+          if (!this.state.powerRestored) {
+            this.sound.playBeatCue();
+            onToast('Surgical Block Exit sealed — activate Backup Electrical Panel first.', 'warning');
+          } else {
+            this.state.unlockedDoors.add(item.id);
+            this.sound.playPowerSurgeCue();
+            onToast('Surgical Block Exit unlocked! Proceeding to Level 4!', 'success');
             onStateChanged?.('level_complete');
           }
         } else if (levelId === 2 && item.id === 'door-basement') {
@@ -2402,12 +2532,15 @@ class HazardSystem {
       }
 
       if (!player.isHidden && this.hitCooldown <= 0) {
-        const pDist = Math.hypot(player.x - h.x, player.y - h.y);
-        if (pDist < h.radius + player.radius - 2) {
-          this.hitCooldown = 1.8;
-          this.sound.playWarningCue();
-          this.atmosphere.triggerShake(4, 0.25);
-          onHit?.(h.label);
+        const isHazardActive = !h.timed || (this.elapsed % (h.cycle || 3.2)) < (h.activeFor || 1.8);
+        if (isHazardActive) {
+          const pDist = Math.hypot(player.x - h.x, player.y - h.y);
+          if (pDist < h.radius + player.radius - 2) {
+            this.hitCooldown = 1.8;
+            this.sound.playWarningCue();
+            this.atmosphere.triggerShake(4, 0.25);
+            onHit?.(h.label);
+          }
         }
       }
     }
@@ -2418,6 +2551,18 @@ class HazardSystem {
 
     for (const h of this.hazards) {
       ctx.save();
+      const isHazardActive = !h.timed || (this.elapsed % (h.cycle || 3.2)) < (h.activeFor || 1.8);
+      if (!isHazardActive) {
+        // Telegraph ring during safe cooldown window
+        ctx.strokeStyle = 'rgba(201, 169, 89, 0.32)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
       const pulse = 0.65 + 0.35 * Math.sin(this.elapsed * 14);
       const grad = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, h.radius * 2.1);
       grad.addColorStop(0, `rgba(255, 210, 90, ${0.75 * pulse})`);
