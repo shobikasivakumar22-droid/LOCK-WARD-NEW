@@ -34,6 +34,19 @@ const LEVEL_BLUEPRINTS = [
     flickerRate: 0.08,
     dustCount: 28,
     brief: 'Flooded reception desk, shattered triage glass, and the rusted intake gate.',
+    spawn: { x: 220, y: 360 },
+    colliders: [
+      { x: 0, y: 0, w: 1280, h: 48, type: 'wall', label: 'North Wall' },
+      { x: 0, y: 672, w: 1280, h: 48, type: 'wall', label: 'South Wall' },
+      { x: 0, y: 0, w: 48, h: 720, type: 'wall', label: 'West Wall' },
+      { x: 1232, y: 0, w: 48, h: 720, type: 'wall', label: 'East Wall' },
+      { x: 360, y: 48, w: 36, h: 220, type: 'wall', label: 'Triage Partition' },
+      { x: 360, y: 452, w: 36, h: 220, type: 'wall', label: 'Triage Partition' },
+      { x: 560, y: 260, w: 180, h: 64, type: 'obstacle', label: 'Reception Desk' },
+      { x: 860, y: 120, w: 96, h: 46, type: 'obstacle', label: 'Abandoned Gurney' },
+      { x: 860, y: 540, w: 96, h: 46, type: 'obstacle', label: 'Waiting Bench' },
+      { x: 1188, y: 290, w: 44, h: 140, type: 'locked', label: 'Locked Intake Gate' },
+    ],
   },
   {
     id: 2,
@@ -45,6 +58,20 @@ const LEVEL_BLUEPRINTS = [
     flickerRate: 0.14,
     dustCount: 34,
     brief: 'Padded cells with scratched observation slits and an erratic power relay.',
+    spawn: { x: 140, y: 360 },
+    colliders: [
+      { x: 0, y: 0, w: 1280, h: 48, type: 'wall' },
+      { x: 0, y: 672, w: 1280, h: 48, type: 'wall' },
+      { x: 0, y: 0, w: 48, h: 720, type: 'wall' },
+      { x: 1232, y: 0, w: 48, h: 720, type: 'wall' },
+      { x: 280, y: 48, w: 32, h: 230, type: 'wall' },
+      { x: 640, y: 48, w: 32, h: 230, type: 'wall' },
+      { x: 280, y: 442, w: 32, h: 230, type: 'wall' },
+      { x: 640, y: 442, w: 32, h: 230, type: 'wall' },
+      { x: 430, y: 330, w: 84, h: 52, type: 'obstacle', label: 'Overturned Cart' },
+      { x: 930, y: 210, w: 40, h: 300, type: 'wall' },
+      { x: 1188, y: 290, w: 44, h: 140, type: 'locked', label: 'Quarantine Bulkhead' },
+    ],
   },
   {
     id: 3,
@@ -56,6 +83,19 @@ const LEVEL_BLUEPRINTS = [
     flickerRate: 0.18,
     dustCount: 38,
     brief: 'Abandoned operating lamps, oxidized instrument trays, and locked scrub doors.',
+    spawn: { x: 150, y: 360 },
+    colliders: [
+      { x: 0, y: 0, w: 1280, h: 48, type: 'wall' },
+      { x: 0, y: 672, w: 1280, h: 48, type: 'wall' },
+      { x: 0, y: 0, w: 48, h: 720, type: 'wall' },
+      { x: 1232, y: 0, w: 48, h: 720, type: 'wall' },
+      { x: 540, y: 300, w: 200, h: 110, type: 'obstacle', label: 'Operating Table' },
+      { x: 460, y: 150, w: 70, h: 50, type: 'obstacle', label: 'Instrument Tray' },
+      { x: 750, y: 500, w: 90, h: 50, type: 'obstacle', label: 'Anesthesia Rig' },
+      { x: 960, y: 48, w: 34, h: 240, type: 'wall' },
+      { x: 960, y: 432, w: 34, h: 240, type: 'wall' },
+      { x: 1188, y: 290, w: 44, h: 140, type: 'locked', label: 'Scrub Airlock' },
+    ],
   },
   {
     id: 4,
@@ -67,6 +107,17 @@ const LEVEL_BLUEPRINTS = [
     flickerRate: 0.22,
     dustCount: 44,
     brief: 'Freezer mist, failing backup generator, and numbered stainless drawers.',
+    spawn: { x: 150, y: 360 },
+    colliders: [
+      { x: 0, y: 0, w: 1280, h: 48, type: 'wall' },
+      { x: 0, y: 672, w: 1280, h: 48, type: 'wall' },
+      { x: 0, y: 0, w: 48, h: 720, type: 'wall' },
+      { x: 1232, y: 0, w: 48, h: 720, type: 'wall' },
+      { x: 300, y: 150, w: 160, h: 90, type: 'obstacle', label: 'Cold Locker Bank A' },
+      { x: 300, y: 480, w: 160, h: 90, type: 'obstacle', label: 'Cold Locker Bank B' },
+      { x: 680, y: 280, w: 140, h: 160, type: 'obstacle', label: 'Backup Generator' },
+      { x: 1188, y: 290, w: 44, h: 140, type: 'locked', label: 'Sub-Level Elevator' },
+    ],
   },
   {
     id: 5,
@@ -78,6 +129,17 @@ const LEVEL_BLUEPRINTS = [
     flickerRate: 0.11,
     dustCount: 32,
     brief: 'Storm-lashed stairwell leading to the final chained perimeter exit.',
+    spawn: { x: 150, y: 360 },
+    colliders: [
+      { x: 0, y: 0, w: 1280, h: 48, type: 'wall' },
+      { x: 0, y: 672, w: 1280, h: 48, type: 'wall' },
+      { x: 0, y: 0, w: 48, h: 720, type: 'wall' },
+      { x: 1232, y: 0, w: 48, h: 720, type: 'wall' },
+      { x: 420, y: 180, w: 80, h: 80, type: 'obstacle', label: 'HVAC Unit' },
+      { x: 420, y: 460, w: 80, h: 80, type: 'obstacle', label: 'HVAC Unit' },
+      { x: 780, y: 290, w: 110, h: 140, type: 'obstacle', label: 'Stairwell Bulkhead' },
+      { x: 1188, y: 290, w: 44, h: 140, type: 'locked', label: 'Chained Helipad Gate' },
+    ],
   },
 ];
 
@@ -248,12 +310,22 @@ class InputManager {
       active: false,
     };
 
-    window.addEventListener('keydown', (e) => this.keys.add(e.code));
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
+      this.keys.add(e.code);
+    });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('pointermove', (e) => this._handlePointerMove(e));
     this.canvas.addEventListener('pointerleave', () => {
       this.pointer.active = false;
     });
+  }
+
+  isDown(code) {
+    return this.keys.has(code);
   }
 
   _handlePointerMove(event) {
@@ -270,6 +342,237 @@ class InputManager {
       this.pointer.y = y;
       this.pointer.active = true;
     }
+  }
+}
+
+/**
+ * Reusable 2D Player Controller for LOCKED WARD.
+ * Handles WASD/Arrow movement, smooth acceleration, directional sprite states,
+ * idle/walk animation cycles, and axis-separated AABB collision resolution.
+ */
+class PlayerController {
+  constructor(options = {}) {
+    this.x = options.x ?? 220;
+    this.y = options.y ?? 360;
+    this.radius = options.radius ?? 16;
+    this.walkSpeed = options.walkSpeed ?? 215;
+    this.sprintSpeed = options.sprintSpeed ?? 295;
+    this.acceleration = options.acceleration ?? 18;
+
+    this.vx = 0;
+    this.vy = 0;
+    this.facing = 'right'; // 'up' | 'down' | 'left' | 'right'
+    this.aimAngle = 0;
+    this.state = 'idle'; // 'idle' | 'walk'
+    this.animTime = 0;
+    this.isBlockedByLocked = false;
+  }
+
+  setPosition(x, y) {
+    this.x = x;
+    this.y = y;
+    this.vx = 0;
+    this.vy = 0;
+    this.state = 'idle';
+  }
+
+  update(dt, input, colliders = [], bounds = { width: 1280, height: 720 }) {
+    let moveX = 0;
+    let moveY = 0;
+
+    if (input.isDown('KeyW') || input.isDown('ArrowUp')) moveY -= 1;
+    if (input.isDown('KeyS') || input.isDown('ArrowDown')) moveY += 1;
+    if (input.isDown('KeyA') || input.isDown('ArrowLeft')) moveX -= 1;
+    if (input.isDown('KeyD') || input.isDown('ArrowRight')) moveX += 1;
+
+    const isMoving = moveX !== 0 || moveY !== 0;
+    if (isMoving) {
+      const length = Math.hypot(moveX, moveY);
+      moveX /= length;
+      moveY /= length;
+
+      // Update facing direction based on dominant movement axis
+      if (Math.abs(moveX) >= Math.abs(moveY)) {
+        this.facing = moveX > 0 ? 'right' : 'left';
+      } else {
+        this.facing = moveY > 0 ? 'down' : 'up';
+      }
+    }
+
+    const isSprinting = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
+    const targetSpeed = isSprinting ? this.sprintSpeed : this.walkSpeed;
+    const targetVx = moveX * targetSpeed;
+    const targetVy = moveY * targetSpeed;
+
+    // Smooth responsive velocity interpolation
+    const blend = Math.min(1, this.acceleration * dt);
+    this.vx += (targetVx - this.vx) * blend;
+    this.vy += (targetVy - this.vy) * blend;
+
+    if (Math.abs(this.vx) < 1) this.vx = 0;
+    if (Math.abs(this.vy) < 1) this.vy = 0;
+
+    this.isBlockedByLocked = false;
+
+    // Axis-separated movement & collision resolution for smooth wall-sliding
+    this.x += this.vx * dt;
+    this._resolveCollisions('x', colliders, bounds);
+
+    this.y += this.vy * dt;
+    this._resolveCollisions('y', colliders, bounds);
+
+    // Update animation state & timer
+    const currentSpeed = Math.hypot(this.vx, this.vy);
+    this.state = currentSpeed > 12 ? 'walk' : 'idle';
+    this.animTime += dt * (this.state === 'walk' ? (isSprinting ? 13 : 9.5) : 2.6);
+
+    // Aim flashlight toward pointer if active, otherwise facing direction
+    if (input.pointer.active) {
+      this.aimAngle = Math.atan2(input.pointer.y - this.y, input.pointer.x - this.x);
+    } else {
+      const dirAngles = { right: 0, down: Math.PI * 0.5, left: Math.PI, up: -Math.PI * 0.5 };
+      this.aimAngle = dirAngles[this.facing] ?? 0;
+    }
+  }
+
+  _resolveCollisions(axis, colliders, bounds) {
+    const r = this.radius;
+
+    // World boundary clamping
+    this.x = Math.max(r, Math.min(bounds.width - r, this.x));
+    this.y = Math.max(r, Math.min(bounds.height - r, this.y));
+
+    for (const box of colliders) {
+      const closestX = Math.max(box.x, Math.min(this.x, box.x + box.w));
+      const closestY = Math.max(box.y, Math.min(this.y, box.y + box.h));
+      const dx = this.x - closestX;
+      const dy = this.y - closestY;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < r * r) {
+        if (box.type === 'locked') {
+          this.isBlockedByLocked = true;
+        }
+
+        if (axis === 'x') {
+          if (this.x < box.x + box.w * 0.5) {
+            this.x = box.x - r;
+          } else {
+            this.x = box.x + box.w + r;
+          }
+          this.vx = 0;
+        } else {
+          if (this.y < box.y + box.h * 0.5) {
+            this.y = box.y - r;
+          } else {
+            this.y = box.y + box.h + r;
+          }
+          this.vy = 0;
+        }
+      }
+    }
+  }
+
+  render(ctx) {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    const isWalk = this.state === 'walk';
+    const stride = isWalk ? Math.sin(this.animTime) * 5.5 : 0;
+    const bob = isWalk ? Math.abs(Math.cos(this.animTime)) * -2.2 : Math.sin(this.animTime) * 1.1;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 15, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Legs (animated stride)
+    ctx.fillStyle = '#14191c';
+    if (this.facing === 'left' || this.facing === 'right') {
+      ctx.fillRect(-4 + stride * 0.8, 4, 6, 12);
+      ctx.fillRect(-2 - stride * 0.8, 4, 6, 12);
+    } else {
+      ctx.fillRect(-8, 4 + stride * 0.65, 6, 12);
+      ctx.fillRect(2, 4 - stride * 0.65, 6, 12);
+    }
+
+    // Survivor Coat / Torso
+    ctx.translate(0, bob);
+    ctx.fillStyle = '#203b35';
+    ctx.strokeStyle = '#0a0e0d';
+    ctx.lineWidth = 1.5;
+
+    if (this.facing === 'left' || this.facing === 'right') {
+      ctx.beginPath();
+      ctx.roundRect(-9, -9, 18, 20, 5);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.roundRect(-12, -9, 24, 20, 6);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Arms & Held Flashlight
+    ctx.fillStyle = '#2b5249';
+    if (this.facing === 'down') {
+      ctx.fillRect(-15, -6 - stride * 0.35, 5, 13);
+      ctx.fillRect(10, -6 + stride * 0.35, 5, 13);
+      // Flashlight in right hand
+      ctx.fillStyle = '#9aa8a4';
+      ctx.fillRect(10, 5 + stride * 0.35, 4, 7);
+    } else if (this.facing === 'up') {
+      ctx.fillRect(-15, -7 + stride * 0.35, 5, 12);
+      ctx.fillRect(10, -7 - stride * 0.35, 5, 12);
+    } else if (this.facing === 'right') {
+      ctx.fillRect(4, -3 + stride * 0.3, 11, 5);
+      ctx.fillStyle = '#9aa8a4';
+      ctx.fillRect(13, -3 + stride * 0.3, 6, 4);
+    } else {
+      ctx.fillRect(-15, -3 + stride * 0.3, 11, 5);
+      ctx.fillStyle = '#9aa8a4';
+      ctx.fillRect(-19, -3 + stride * 0.3, 6, 4);
+    }
+
+    // Head & Hair
+    ctx.fillStyle = '#cfd6d2';
+    ctx.beginPath();
+    ctx.arc(0, -14, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0a0e0d';
+    ctx.stroke();
+
+    // Hair / Directional Face Features
+    ctx.fillStyle = '#181c1e';
+    if (this.facing === 'up') {
+      ctx.beginPath();
+      ctx.arc(0, -14.5, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (this.facing === 'down') {
+      ctx.beginPath();
+      ctx.arc(0, -17, 9.2, Math.PI, Math.PI * 2);
+      ctx.fill();
+      // Subtle eyes
+      ctx.fillStyle = '#111518';
+      ctx.fillRect(-4, -14, 2.2, 2.5);
+      ctx.fillRect(2, -14, 2.2, 2.5);
+    } else if (this.facing === 'right') {
+      ctx.beginPath();
+      ctx.arc(-2, -15.5, 8.8, Math.PI * 0.7, Math.PI * 1.9);
+      ctx.fill();
+      ctx.fillStyle = '#111518';
+      ctx.fillRect(4, -14.5, 2.2, 2.4);
+    } else {
+      ctx.beginPath();
+      ctx.arc(2, -15.5, 8.8, Math.PI * 1.1, Math.PI * 2.3);
+      ctx.fill();
+      ctx.fillStyle = '#111518';
+      ctx.fillRect(-6, -14.5, 2.2, 2.4);
+    }
+
+    ctx.restore();
   }
 }
 
@@ -362,7 +665,7 @@ class AtmosphereRenderer {
     }
   }
 
-  render(ctx, level, pointer) {
+  render(ctx, level, pointer, player = null, isGameplay = false) {
     // 1. Charcoal + Hospital Green Base
     const bgGrad = ctx.createRadialGradient(
       this.width * 0.5,
@@ -377,8 +680,8 @@ class AtmosphereRenderer {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // 2. Hospital Corridor Perspective & Door Silhouette
-    this._renderHospitalCorridor(ctx, level);
+    // 2. Hospital Corridor Floor Grid & Walls/Obstacles
+    this._renderHospitalCorridor(ctx, level, isGameplay);
 
     // 3. Subtle White Overhead Fluorescent Pool
     const overheadGrad = ctx.createRadialGradient(
@@ -394,7 +697,12 @@ class AtmosphereRenderer {
     ctx.fillStyle = overheadGrad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // 4. Drifting Dust / Ash Motes
+    // 4. Playable Character Sprite (visible in gameplay)
+    if (isGameplay && player) {
+      player.render(ctx);
+    }
+
+    // 5. Drifting Dust / Ash Motes
     if (this.fogEnabled) {
       const activeMotes = Math.min(this.dustMotes.length, level.dustCount);
       for (let i = 0; i < activeMotes; i += 1) {
@@ -406,11 +714,11 @@ class AtmosphereRenderer {
       }
     }
 
-    // 5. Dynamic Darkness & Flashlight Mask
-    this._renderLightingMask(ctx, pointer);
+    // 6. Dynamic Darkness & Flashlight Mask
+    this._renderLightingMask(ctx, pointer, player, isGameplay);
   }
 
-  _renderHospitalCorridor(ctx, level) {
+  _renderHospitalCorridor(ctx, level, isGameplay) {
     ctx.save();
     ctx.strokeStyle = 'rgba(75, 143, 126, 0.08)';
     ctx.lineWidth = 1;
@@ -429,7 +737,33 @@ class AtmosphereRenderer {
       ctx.stroke();
     }
 
-    // Perspective corridor walls converging toward center ward door
+    if (isGameplay && Array.isArray(level.colliders)) {
+      for (const box of level.colliders) {
+        if (box.type === 'wall') {
+          ctx.fillStyle = '#12181a';
+          ctx.fillRect(box.x, box.y, box.w, box.h);
+          ctx.strokeStyle = 'rgba(75, 143, 126, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(box.x, box.y, box.w, box.h);
+        } else if (box.type === 'obstacle') {
+          ctx.fillStyle = '#192422';
+          ctx.fillRect(box.x, box.y, box.w, box.h);
+          ctx.strokeStyle = 'rgba(228, 235, 232, 0.24)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(box.x, box.y, box.w, box.h);
+        } else if (box.type === 'locked') {
+          ctx.fillStyle = '#2b1013';
+          ctx.fillRect(box.x, box.y, box.w, box.h);
+          ctx.strokeStyle = 'rgba(255, 54, 66, 0.78)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(box.x, box.y, box.w, box.h);
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Menu Background Perspective Corridor
     const cx = this.width * 0.5;
     const cy = this.height * 0.48;
     const doorW = 168;
@@ -449,14 +783,12 @@ class AtmosphereRenderer {
     ctx.lineTo(doorX + doorW + 110, doorY + doorH + 40);
     ctx.stroke();
 
-    // Ward double-door silhouette
     ctx.fillStyle = 'rgba(5, 7, 8, 0.78)';
     ctx.fillRect(doorX, doorY, doorW, doorH);
     ctx.strokeStyle = level.accentColor;
     ctx.globalAlpha = 0.36;
     ctx.strokeRect(doorX, doorY, doorW, doorH);
 
-    // Door center seam & frosted glass panes
     ctx.beginPath();
     ctx.moveTo(cx, doorY);
     ctx.lineTo(cx, doorY + doorH);
@@ -466,34 +798,59 @@ class AtmosphereRenderer {
     ctx.fillRect(doorX + 20, doorY + 34, 52, 74);
     ctx.fillRect(cx + 12, doorY + 34, 52, 74);
 
-    // Emergency exit sign glow above door
     const signAlpha = this.flickerEnabled ? 0.38 + 0.32 * Math.sin(this.elapsed * 2.4) : 0.55;
     ctx.fillStyle = `rgba(255, 54, 66, ${signAlpha})`;
     ctx.fillRect(cx - 26, doorY - 22, 52, 12);
     ctx.restore();
   }
 
-  _renderLightingMask(ctx, pointer) {
+  _renderLightingMask(ctx, pointer, player, isGameplay) {
     const lCtx = this.lightCtx;
     lCtx.clearRect(0, 0, this.width, this.height);
 
     lCtx.globalCompositeOperation = 'source-over';
-    lCtx.fillStyle = 'rgba(5, 7, 8, 0.76)';
+    lCtx.fillStyle = isGameplay ? 'rgba(4, 6, 8, 0.82)' : 'rgba(5, 7, 8, 0.76)';
     lCtx.fillRect(0, 0, this.width, this.height);
 
     if (this.flashlightEnabled) {
-      const targetX = pointer.active ? pointer.x : this.width * 0.5 + Math.cos(this.elapsed * 0.6) * 160;
-      const targetY = pointer.active ? pointer.y : this.height * 0.48 + Math.sin(this.elapsed * 0.8) * 75;
-
       lCtx.globalCompositeOperation = 'destination-out';
-      const beam = lCtx.createRadialGradient(targetX, targetY, 20, targetX, targetY, 280);
-      beam.addColorStop(0, 'rgba(0, 0, 0, 0.96)');
-      beam.addColorStop(0.55, 'rgba(0, 0, 0, 0.48)');
-      beam.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      lCtx.fillStyle = beam;
-      lCtx.beginPath();
-      lCtx.arc(targetX, targetY, 280, 0, Math.PI * 2);
-      lCtx.fill();
+
+      if (isGameplay && player) {
+        // Soft ambient halo around player
+        const halo = lCtx.createRadialGradient(player.x, player.y, 12, player.x, player.y, 110);
+        halo.addColorStop(0, 'rgba(0, 0, 0, 0.82)');
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        lCtx.fillStyle = halo;
+        lCtx.beginPath();
+        lCtx.arc(player.x, player.y, 110, 0, Math.PI * 2);
+        lCtx.fill();
+
+        // Directional flashlight cone from player along aimAngle
+        const range = 330;
+        const spread = 0.42;
+        const cone = lCtx.createRadialGradient(player.x, player.y, 18, player.x, player.y, range);
+        cone.addColorStop(0, 'rgba(0, 0, 0, 0.98)');
+        cone.addColorStop(0.65, 'rgba(0, 0, 0, 0.55)');
+        cone.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        lCtx.fillStyle = cone;
+        lCtx.beginPath();
+        lCtx.moveTo(player.x, player.y);
+        lCtx.arc(player.x, player.y, range, player.aimAngle - spread, player.aimAngle + spread);
+        lCtx.closePath();
+        lCtx.fill();
+      } else {
+        const targetX = pointer.active ? pointer.x : this.width * 0.5 + Math.cos(this.elapsed * 0.6) * 160;
+        const targetY = pointer.active ? pointer.y : this.height * 0.48 + Math.sin(this.elapsed * 0.8) * 75;
+
+        const beam = lCtx.createRadialGradient(targetX, targetY, 20, targetX, targetY, 280);
+        beam.addColorStop(0, 'rgba(0, 0, 0, 0.96)');
+        beam.addColorStop(0.55, 'rgba(0, 0, 0, 0.48)');
+        beam.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        lCtx.fillStyle = beam;
+        lCtx.beginPath();
+        lCtx.arc(targetX, targetY, 280, 0, Math.PI * 2);
+        lCtx.fill();
+      }
     }
 
     ctx.drawImage(this.lightCanvas, 0, 0);
@@ -513,6 +870,7 @@ class LockedWardEngine {
     this.sound = new SoundEngine();
     this.input = new InputManager(this.canvas, GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
     this.levels = new LevelManager(LEVEL_BLUEPRINTS);
+    this.player = new PlayerController(this.levels.getCurrentLevel().spawn);
     this.atmosphere = new AtmosphereRenderer(GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
 
     this.activeScreen = 'main-menu';
@@ -680,7 +1038,8 @@ class LockedWardEngine {
       } else if (this.activeScreen === 'gameplay' && event.code.startsWith('Digit')) {
         const num = Number(event.code.replace('Digit', ''));
         if (num >= 1 && num <= this.levels.getCount()) {
-          this.levels.selectLevel(num - 1);
+          const level = this.levels.selectLevel(num - 1);
+          this.player.setPosition(level.spawn.x, level.spawn.y);
           this._syncLevelUI();
         }
       }
@@ -745,6 +1104,8 @@ class LockedWardEngine {
     this._clearIntroTimers();
     this.sound.startAmbience();
     this.sound.playConfirmCue();
+    const level = this.levels.getCurrentLevel();
+    this.player.setPosition(level.spawn.x, level.spawn.y);
     this._syncLevelUI();
     this.showScreen('gameplay');
   }
@@ -826,8 +1187,23 @@ class LockedWardEngine {
     const dt = Math.min(GAME_CONFIG.maxDeltaSeconds, Math.max(0, rawDt));
 
     const currentLevel = this.levels.getCurrentLevel();
+    const isGameplay = this.activeScreen === 'gameplay';
+
+    if (isGameplay) {
+      this.player.update(dt, this.input, currentLevel.colliders, {
+        width: GAME_CONFIG.logicalWidth,
+        height: GAME_CONFIG.logicalHeight,
+      });
+
+      if (this._ui.gameplayObjectiveText) {
+        this._ui.gameplayObjectiveText.textContent = this.player.isBlockedByLocked
+          ? 'DOOR LOCKED — Restore auxiliary power or locate the sector keycard'
+          : `Explore ${currentLevel.name} • Restore auxiliary power & unlock the sector door`;
+      }
+    }
+
     this.atmosphere.update(dt, currentLevel);
-    this.atmosphere.render(this.ctx, currentLevel, this.input.pointer);
+    this.atmosphere.render(this.ctx, currentLevel, this.input.pointer, this.player, isGameplay);
     this._updateFPS(dt);
 
     requestAnimationFrame((ts) => this._loop(ts));
