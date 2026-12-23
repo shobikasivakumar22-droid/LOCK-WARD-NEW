@@ -781,31 +781,496 @@ class InputManager {
 }
 
 /**
+ * Interactive 6-Type Puzzle System with progressive 5-level difficulty
+ * and guaranteed-solvable deterministic configurations.
+ */
+class PuzzleSystem {
+  constructor(sound) {
+    this.sound = sound;
+    this.isOpen = false;
+    this.activeRaf = null;
+    this.onSuccess = null;
+
+    this.els = {
+      modal: document.getElementById('puzzle-modal'),
+      tag: document.getElementById('puzzle-modal-tag'),
+      title: document.getElementById('puzzle-modal-title'),
+      instructions: document.getElementById('puzzle-instructions'),
+      stage: document.getElementById('puzzle-stage'),
+      feedback: document.getElementById('puzzle-feedback'),
+      btnClose: document.getElementById('btn-close-puzzle'),
+    };
+
+    this.els.btnClose?.addEventListener('click', () => this.close());
+  }
+
+  open(config, onSuccess) {
+    if (!this.els.modal) return;
+    this._stopAnimation();
+    this.isOpen = true;
+    this.onSuccess = onSuccess;
+
+    if (this.els.tag) this.els.tag.textContent = config.tag || 'SECURITY SYSTEM';
+    if (this.els.title) this.els.title.textContent = config.title || 'PUZZLE';
+    if (this.els.instructions) this.els.instructions.textContent = config.instructions || '';
+    if (this.els.feedback) {
+      this.els.feedback.textContent = '';
+      this.els.feedback.className = 'puzzle-feedback';
+    }
+    if (this.els.stage) this.els.stage.innerHTML = '';
+
+    const levelNum = config.levelId || 1;
+    switch (config.type) {
+      case 'key_tumbler':
+        this._buildKeyTumbler(levelNum);
+        break;
+      case 'card_scan':
+        this._buildCardScanner(levelNum);
+        break;
+      case 'circuit':
+        this._buildCircuitPuzzle(levelNum);
+        break;
+      case 'password':
+        this._buildPasswordTerminal(levelNum);
+        break;
+      case 'fuse_box':
+        this._buildFusePuzzle(levelNum);
+        break;
+      case 'generator_seq':
+        this._buildGeneratorPuzzle(levelNum);
+        break;
+      default:
+        break;
+    }
+
+    this.els.modal.hidden = false;
+    requestAnimationFrame(() => this.els.modal.classList.remove('is-hidden'));
+  }
+
+  close() {
+    if (!this.els.modal) return;
+    this._stopAnimation();
+    this.isOpen = false;
+    this.els.modal.classList.add('is-hidden');
+    setTimeout(() => {
+      if (!this.isOpen) {
+        this.els.modal.hidden = true;
+      }
+    }, 240);
+  }
+
+  _stopAnimation() {
+    if (this.activeRaf) {
+      cancelAnimationFrame(this.activeRaf);
+      this.activeRaf = null;
+    }
+  }
+
+  _setFeedback(message, type = '') {
+    if (!this.els.feedback) return;
+    this.els.feedback.textContent = message;
+    this.els.feedback.className = 'puzzle-feedback';
+    if (type) this.els.feedback.classList.add(type);
+  }
+
+  _complete(message) {
+    this.sound.playConfirmCue();
+    this._setFeedback(message, 'is-success');
+    const cb = this.onSuccess;
+    setTimeout(() => {
+      this.close();
+      cb?.();
+    }, 550);
+  }
+
+  /* 1. Key-Based Door Unlocking (Ascending Pin Alignment) */
+  _buildKeyTumbler(levelNum) {
+    const pinCount = Math.min(6, 2 + levelNum);
+    const order = Array.from({ length: pinCount }, (_, i) => i + 1);
+    // Deterministic shuffle per level
+    const displayOrder = [...order].sort((a, b) => ((a * 7 + levelNum) % 5) - ((b * 7 + levelNum) % 5));
+    let nextExpected = 1;
+
+    const row = document.createElement('div');
+    row.className = 'tumbler-row';
+
+    const updateButtons = () => {
+      row.querySelectorAll('.tumbler-pin').forEach((btn) => {
+        const val = Number(btn.dataset.pin);
+        btn.classList.toggle('is-locked', val < nextExpected);
+      });
+    };
+
+    displayOrder.forEach((pinNum) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tumbler-pin';
+      btn.dataset.pin = String(pinNum);
+      btn.textContent = `PIN ${pinNum}`;
+      btn.addEventListener('click', () => {
+        if (pinNum === nextExpected) {
+          this.sound.playConfirmCue();
+          nextExpected += 1;
+          updateButtons();
+          if (nextExpected > pinCount) {
+            this._complete('LOCK DISENGAGED — DOOR UNLOCKED');
+          } else {
+            this._setFeedback(`PIN ${pinNum} SET (${nextExpected - 1}/${pinCount})`, 'is-success');
+          }
+        } else {
+          this.sound.playBeatCue();
+          nextExpected = 1;
+          updateButtons();
+          this._setFeedback('TUMBLER SLIPPED — ENGAGE PINS IN ORDER 1 TO ' + pinCount, 'is-error');
+        }
+      });
+      row.appendChild(btn);
+    });
+
+    this.els.stage.appendChild(row);
+  }
+
+  /* 2. Security Access Card Scanning (Timed Alignment) */
+  _buildCardScanner(levelNum) {
+    const zoneWidth = Math.max(16, 36 - levelNum * 4);
+    const zoneStart = 50 - zoneWidth * 0.5;
+    const speed = 0.75 + levelNum * 0.22;
+
+    const track = document.createElement('div');
+    track.className = 'scanner-track';
+    const zone = document.createElement('div');
+    zone.className = 'scanner-zone';
+    zone.style.left = `${zoneStart}%`;
+    zone.style.width = `${zoneWidth}%`;
+    const cursor = document.createElement('div');
+    cursor.className = 'scanner-cursor';
+    track.appendChild(zone);
+    track.appendChild(cursor);
+
+    const swipeBtn = document.createElement('button');
+    swipeBtn.type = 'button';
+    swipeBtn.className = 'btn-action';
+    swipeBtn.textContent = 'SWIPE ACCESS CARD';
+
+    let pos = 0;
+    let dir = 1;
+    let lastTs = performance.now();
+
+    const tick = (ts) => {
+      if (!this.isOpen) return;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      pos += dir * speed * 100 * dt;
+      if (pos >= 98) {
+        pos = 98;
+        dir = -1;
+      } else if (pos <= 0) {
+        pos = 0;
+        dir = 1;
+      }
+      cursor.style.left = `${pos}%`;
+      this.activeRaf = requestAnimationFrame(tick);
+    };
+    this.activeRaf = requestAnimationFrame(tick);
+
+    swipeBtn.addEventListener('click', () => {
+      if (pos >= zoneStart && pos <= zoneStart + zoneWidth) {
+        this._stopAnimation();
+        this._complete('ACCESS GRANTED — DOOR UNLOCKED');
+      } else {
+        this.sound.playBeatCue();
+        this._setFeedback('SCAN FAILED — SWIPE INSIDE THE GREEN ZONE', 'is-error');
+      }
+    });
+
+    this.els.stage.appendChild(track);
+    this.els.stage.appendChild(swipeBtn);
+  }
+
+  /* 3. Electrical Circuit Restoration (Guaranteed Solvable Rotatable Path) */
+  _buildCircuitPuzzle(levelNum) {
+    const size = levelNum <= 2 ? 3 : 4;
+    // Build a deterministic L-shaped/stepped solved path from (0,0) to (size-1, size-1)
+    // Connections bitmask: 1=Up, 2=Right, 4=Down, 8=Left
+    const grid = Array.from({ length: size }, () =>
+      Array.from({ length: size }, () => ({ mask: 5, rot: 1 }))
+    );
+
+    // Guaranteed path: right along row 0 to col (size-1), then down col (size-1)
+    for (let c = 0; c < size - 1; c += 1) {
+      grid[0][c] = { mask: 10, rot: c % 2 === 0 ? 1 : 0 }; // Horizontal '─' (10 = Left+Right)
+    }
+    grid[0][size - 1] = { mask: 12, rot: 1 }; // Corner '┐' (Left+Down = 8+4=12)
+    for (let r = 1; r < size; r += 1) {
+      grid[r][size - 1] = { mask: 5, rot: r % 2 === 0 ? 1 : 0 }; // Vertical '│' (5 = Up+Down)
+    }
+    grid[0][0] = { mask: 10, rot: 1 };
+
+    const rotateMask = (mask, rot) => {
+      let m = mask;
+      for (let i = 0; i < rot; i += 1) {
+        let next = 0;
+        if (m & 1) next |= 2;
+        if (m & 2) next |= 4;
+        if (m & 4) next |= 8;
+        if (m & 8) next |= 1;
+        m = next;
+      }
+      return m;
+    };
+
+    const getGlyph = (m) => {
+      if (m === 10) return '─';
+      if (m === 5) return '│';
+      if (m === 6) return '┌';
+      if (m === 12) return '┐';
+      if (m === 9) return '┘';
+      if (m === 3) return '└';
+      return '┼';
+    };
+
+    const container = document.createElement('div');
+    container.className = 'circuit-grid';
+    container.style.gridTemplateColumns = `repeat(${size}, 58px)`;
+
+    const checkSolved = () => {
+      // BFS from (0,0) with Left-entry (8) to (size-1, size-1) with Down-exit (4)
+      const visited = new Set(['0,0']);
+      const queue = [[0, 0]];
+      const dirs = [
+        [-1, 0, 1, 4],
+        [0, 1, 2, 8],
+        [1, 0, 4, 1],
+        [0, -1, 8, 2],
+      ];
+
+      while (queue.length > 0) {
+        const [r, c] = queue.shift();
+        const curMask = rotateMask(grid[r][c].mask, grid[r][c].rot);
+        if (r === size - 1 && c === size - 1 && (curMask & 4)) {
+          return true;
+        }
+        for (const [dr, dc, bit, opp] of dirs) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
+          const key = `${nr},${nc}`;
+          if (visited.has(key)) continue;
+          const nextMask = rotateMask(grid[nr][nc].mask, grid[nr][nc].rot);
+          if ((curMask & bit) && (nextMask & opp)) {
+            visited.add(key);
+            queue.push([nr, nc]);
+          }
+        }
+      }
+      return false;
+    };
+
+    const renderGrid = () => {
+      container.innerHTML = '';
+      for (let r = 0; r < size; r += 1) {
+        for (let c = 0; c < size; c += 1) {
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'circuit-cell';
+          const m = rotateMask(grid[r][c].mask, grid[r][c].rot);
+          cell.textContent = getGlyph(m);
+          if ((r === 0 && c === 0) || (r === size - 1 && c === size - 1)) {
+            cell.classList.add('is-energized');
+          }
+          cell.addEventListener('click', () => {
+            grid[r][c].rot = (grid[r][c].rot + 1) % 4;
+            this.sound.playBeatCue();
+            renderGrid();
+            if (checkSolved()) {
+              this._complete('CIRCUIT RESTORED — CORRIDOR POWERED');
+            }
+          });
+          container.appendChild(cell);
+        }
+      }
+    };
+
+    renderGrid();
+    this.els.stage.appendChild(container);
+  }
+
+  /* 4. Password-Based Security Terminal */
+  _buildPasswordTerminal(levelNum) {
+    const codes = ['1964', '2408', '31425', '40962', '57319'];
+    const target = codes[Math.min(codes.length - 1, levelNum - 1)];
+    let entry = '';
+
+    const clue = document.createElement('div');
+    clue.className = 'puzzle-instructions';
+    clue.style.marginBottom = '0';
+    clue.textContent = `OVERRIDE HINT: ${target}`;
+
+    const display = document.createElement('div');
+    display.className = 'terminal-display';
+    display.textContent = '_'.repeat(target.length);
+
+    const keypad = document.createElement('div');
+    keypad.className = 'terminal-keypad';
+
+    const updateDisplay = () => {
+      display.textContent = entry.padEnd(target.length, '_');
+    };
+
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLR', '0', 'OK'].forEach((label) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'key-btn';
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        if (label === 'CLR') {
+          entry = '';
+          updateDisplay();
+          this._setFeedback('');
+        } else if (label === 'OK') {
+          if (entry === target) {
+            this._complete('SECURITY TERMINAL AUTHORIZED');
+          } else {
+            this.sound.playBeatCue();
+            entry = '';
+            updateDisplay();
+            this._setFeedback('INVALID PASSCODE — ACCESS DENIED', 'is-error');
+          }
+        } else if (entry.length < target.length) {
+          this.sound.playBeatCue();
+          entry += label;
+          updateDisplay();
+        }
+      });
+      keypad.appendChild(btn);
+    });
+
+    this.els.stage.appendChild(clue);
+    this.els.stage.appendChild(display);
+    this.els.stage.appendChild(keypad);
+  }
+
+  /* 5. Fuse Replacement Puzzle */
+  _buildFusePuzzle(levelNum) {
+    const slotCount = Math.min(5, 2 + levelNum);
+    const ratings = [15, 30, 45, 60];
+    const targets = Array.from({ length: slotCount }, (_, i) => ratings[(i + levelNum) % ratings.length]);
+    const current = Array.from({ length: slotCount }, () => 15);
+
+    const row = document.createElement('div');
+    row.className = 'fuse-row';
+
+    const verifyBtn = document.createElement('button');
+    verifyBtn.type = 'button';
+    verifyBtn.className = 'btn-action';
+    verifyBtn.textContent = 'TEST FUSE LOAD';
+
+    const renderSlots = () => {
+      row.innerHTML = '';
+      targets.forEach((targetAmp, idx) => {
+        const slot = document.createElement('button');
+        slot.type = 'button';
+        slot.className = 'fuse-slot';
+        if (current[idx] === targetAmp) slot.classList.add('is-filled');
+        slot.innerHTML = `SLOT ${idx + 1}<br>REQ: ${targetAmp}A<br>SET: ${current[idx]}A`;
+        slot.addEventListener('click', () => {
+          const nextIdx = (ratings.indexOf(current[idx]) + 1) % ratings.length;
+          current[idx] = ratings[nextIdx];
+          this.sound.playBeatCue();
+          renderSlots();
+        });
+        row.appendChild(slot);
+      });
+    };
+
+    verifyBtn.addEventListener('click', () => {
+      const allMatch = targets.every((t, idx) => current[idx] === t);
+      if (allMatch) {
+        this._complete('FUSE PANEL BALANCED — READY FOR GENERATOR');
+      } else {
+        this.sound.playBeatCue();
+        this._setFeedback('AMPERAGE MISMATCH — MATCH EACH SLOT TO REQ RATING', 'is-error');
+      }
+    });
+
+    renderSlots();
+    this.els.stage.appendChild(row);
+    this.els.stage.appendChild(verifyBtn);
+  }
+
+  /* 6. Generator Activation Sequence Puzzle */
+  _buildGeneratorPuzzle(levelNum) {
+    const allSteps = ['FUEL VALVE', 'IGNITION', 'EXCITER', 'BREAKER', 'SYNC'];
+    const count = Math.min(5, 2 + levelNum);
+    const activeSteps = allSteps.slice(0, count);
+    let stepIndex = 0;
+
+    const list = document.createElement('div');
+    list.className = 'gen-seq-list';
+
+    const renderSwitches = () => {
+      list.innerHTML = '';
+      activeSteps.forEach((name, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gen-switch-btn';
+        if (idx < stepIndex) btn.classList.add('is-active');
+        btn.textContent = `${idx + 1}. ${name}`;
+        btn.addEventListener('click', () => {
+          if (idx === stepIndex) {
+            this.sound.playConfirmCue();
+            stepIndex += 1;
+            renderSwitches();
+            if (stepIndex >= count) {
+              this._complete('GENERATOR ONLINE — AUXILIARY POWER RESTORED');
+            } else {
+              this._setFeedback(`${name} ENGAGED (${stepIndex}/${count})`, 'is-success');
+            }
+          } else {
+            this.sound.playBeatCue();
+            stepIndex = 0;
+            renderSwitches();
+            this._setFeedback(`SEQUENCE FAULT — ACTIVATE 1 TO ${count} IN ORDER`, 'is-error');
+          }
+        });
+        list.appendChild(btn);
+      });
+    };
+
+    renderSwitches();
+    this.els.stage.appendChild(list);
+  }
+}
+
+/**
  * Reusable Interaction System supporting doors, switches, lockers, drawers,
  * medical cabinets, keycards, generator panels, documents, and puzzle objects
  * across all 5 levels.
  */
 class InteractionSystem {
-  constructor(hospital, sound, inventory) {
+  constructor(hospital, sound, inventory, puzzles) {
     this.hospital = hospital;
     this.sound = sound;
     this.inventory = inventory;
+    this.puzzles = puzzles;
     this.items = [];
     this.nearest = null;
+    this.activeLevel = null;
     this.state = this._createInitialState();
   }
 
   _createInitialState() {
     return {
+      fuseBoxRepaired: false,
       powerRestored: false,
       lightsOn: false,
-      puzzleStep: 0,
       puzzleSolved: false,
       unlockedDoors: new Set(),
     };
   }
 
   loadLevel(level) {
+    this.activeLevel = level;
     this.state = this._createInitialState();
     this.nearest = null;
 
@@ -924,6 +1389,17 @@ class InteractionSystem {
         searched: this.inventory.hasItem('exit_key'),
       },
       {
+        id: 'breaker-fuse',
+        type: 'fuse_box',
+        x: 592,
+        y: 436,
+        w: 36,
+        h: 52,
+        range: 64,
+        label: 'Breaker Fuse Box',
+        prompt: 'Press E to replace fuses.',
+      },
+      {
         id: 'generator-main',
         type: 'generator',
         x: 632,
@@ -986,9 +1462,10 @@ class InteractionSystem {
     this.nearest = closest;
   }
 
-  interact(onToast, onOpenDocument, onItemCollected) {
+  interact(onToast, onOpenDocument, onItemCollected, onStateChanged) {
     const item = this.nearest;
     if (!item) return;
+    const levelId = this.activeLevel?.id || 1;
 
     switch (item.type) {
       case 'keycard':
@@ -1063,12 +1540,49 @@ class InteractionSystem {
         if (!this.state.powerRestored) {
           this.sound.playBeatCue();
           onToast('Power supply unavailable.', 'warning');
+        } else if (this.state.lightsOn) {
+          this.state.lightsOn = false;
+          onToast('Corridor lights switched off.');
+          onStateChanged?.();
         } else {
-          this.state.lightsOn = !this.state.lightsOn;
-          this.sound.playConfirmCue();
-          onToast(
-            this.state.lightsOn ? 'Emergency corridor lights activated.' : 'Corridor lights switched off.',
-            'success'
+          this.puzzles.open(
+            {
+              type: 'circuit',
+              levelId,
+              tag: 'ELECTRICAL CIRCUIT RESTORATION',
+              title: 'CORRIDOR BREAKER GRID',
+              instructions: 'Click circuit nodes to rotate them and connect the top-left source to the bottom-right output.',
+            },
+            () => {
+              this.state.lightsOn = true;
+              this.state.unlockedDoors.add('door-operating');
+              onToast('Circuit restored — Corridor lights ON & Operating Room unlocked!', 'success');
+              onStateChanged?.();
+            }
+          );
+        }
+        break;
+
+      case 'fuse_box':
+        if (this.state.fuseBoxRepaired) {
+          onToast('Fuse box already balanced.', 'success');
+        } else if (!this.inventory.hasItem('generator_fuse')) {
+          this.sound.playBeatCue();
+          onToast('Fuse box blown. Find the Generator Fuse.', 'warning');
+        } else {
+          this.puzzles.open(
+            {
+              type: 'fuse_box',
+              levelId,
+              tag: 'FUSE REPLACEMENT PUZZLE',
+              title: 'BREAKER FUSE PANEL',
+              instructions: 'Click each fuse slot to cycle its amperage until every slot matches its required rating, then click TEST FUSE LOAD.',
+            },
+            () => {
+              this.state.fuseBoxRepaired = true;
+              onToast('Fuse box repaired! Activate the Main Generator.', 'success');
+              onStateChanged?.();
+            }
           );
         }
         break;
@@ -1079,10 +1593,25 @@ class InteractionSystem {
         } else if (!this.inventory.hasItem('generator_fuse') || !this.inventory.hasItem('electrical_cable')) {
           this.sound.playBeatCue();
           onToast('Generator requires repair. (Needs Fuse & Electrical Cable)', 'warning');
+        } else if (!this.state.fuseBoxRepaired) {
+          this.sound.playBeatCue();
+          onToast('Replace the blown fuses in the Breaker Fuse Box first.', 'warning');
         } else {
-          this.state.powerRestored = true;
-          this.sound.playConfirmCue();
-          onToast('Fuse & Cable installed — Auxiliary power restored!', 'success');
+          this.puzzles.open(
+            {
+              type: 'generator_seq',
+              levelId,
+              tag: 'GENERATOR ACTIVATION PUZZLE',
+              title: 'MAIN GENERATOR STARTUP',
+              instructions: 'Engage the generator startup switches in exact numerical order (1 → 2 → 3...).',
+            },
+            () => {
+              this.state.powerRestored = true;
+              this.state.unlockedDoors.add('door-basement');
+              onToast('Auxiliary power restored! Basement access unlocked.', 'success');
+              onStateChanged?.();
+            }
+          );
         }
         break;
 
@@ -1094,16 +1623,22 @@ class InteractionSystem {
           this.sound.playBeatCue();
           onToast('Relay unpowered — Battery required.', 'warning');
         } else if (this.state.puzzleSolved) {
-          onToast('Security relay already calibrated.', 'success');
+          onToast('Security terminal already authorized.', 'success');
         } else {
-          this.state.puzzleStep += 1;
-          this.sound.playConfirmCue();
-          if (this.state.puzzleStep >= 3) {
-            this.state.puzzleSolved = true;
-            onToast('Security relay calibrated — Final Exit override ready!', 'success');
-          } else {
-            onToast(`Calibrating relay frequency (${this.state.puzzleStep}/3)...`);
-          }
+          this.puzzles.open(
+            {
+              type: 'password',
+              levelId,
+              tag: 'PASSWORD SECURITY TERMINAL',
+              title: 'SECURITY RELAY OVERRIDE',
+              instructions: 'Enter the facility override passcode on the keypad and press OK.',
+            },
+            () => {
+              this.state.puzzleSolved = true;
+              onToast('Security terminal authorized — Final Exit override ready!', 'success');
+              onStateChanged?.();
+            }
+          );
         }
         break;
 
@@ -1122,28 +1657,61 @@ class InteractionSystem {
             onToast('Door locked. Find the Emergency Exit Key.', 'warning');
           } else if (!this.state.puzzleSolved) {
             this.sound.playBeatCue();
-            onToast('Exit sealed — calibrate Security Relay first.', 'warning');
+            onToast('Exit sealed — authorize Security Terminal first.', 'warning');
           } else {
-            this.state.unlockedDoors.add(item.id);
-            this.sound.playConfirmCue();
-            onToast('Final Perimeter Exit unlocked! Escape route clear.', 'success');
+            this.puzzles.open(
+              {
+                type: 'key_tumbler',
+                levelId,
+                tag: 'KEY-BASED DOOR UNLOCKING',
+                title: 'FINAL PERIMETER LOCK',
+                instructions: 'Turn the Emergency Exit Key by engaging the lock pins in ascending order (1, 2, 3...).',
+              },
+              () => {
+                this.state.unlockedDoors.add(item.id);
+                onToast('Final Perimeter Exit unlocked! Escape route clear.', 'success');
+                onStateChanged?.();
+              }
+            );
           }
         } else if (item.id === 'door-entrance') {
           if (!this.inventory.hasItem('hospital_key') && !this.inventory.hasItem('security_card')) {
             this.sound.playBeatCue();
             onToast('Door locked. Find the Hospital Key.', 'warning');
           } else {
-            this.state.unlockedDoors.add(item.id);
-            this.sound.playConfirmCue();
-            onToast(`${item.label} unlocked.`, 'success');
+            this.puzzles.open(
+              {
+                type: 'key_tumbler',
+                levelId,
+                tag: 'KEY-BASED DOOR UNLOCKING',
+                title: item.label.toUpperCase(),
+                instructions: 'Engage the lock pins in ascending order to unlock the door.',
+              },
+              () => {
+                this.state.unlockedDoors.add(item.id);
+                onToast(`${item.label} unlocked.`, 'success');
+                onStateChanged?.();
+              }
+            );
           }
         } else if (!this.inventory.hasItem('security_card')) {
           this.sound.playBeatCue();
           onToast('Door locked. Find the access card.', 'warning');
         } else {
-          this.state.unlockedDoors.add(item.id);
-          this.sound.playConfirmCue();
-          onToast(`${item.label} unlocked.`, 'success');
+          this.puzzles.open(
+            {
+              type: 'card_scan',
+              levelId,
+              tag: 'SECURITY ACCESS CARD SCANNER',
+              title: item.label.toUpperCase(),
+              instructions: 'Click SWIPE ACCESS CARD when the red scanner aligns inside the green target zone.',
+            },
+            () => {
+              this.state.unlockedDoors.add(item.id);
+              onToast(`${item.label} unlocked.`, 'success');
+              onStateChanged?.();
+            }
+          );
         }
         break;
 
@@ -1718,7 +2286,8 @@ class LockedWardEngine {
     this.levels = new LevelManager(LEVEL_BLUEPRINTS);
     this.hospital = new HospitalEnvironment();
     this.inventory = new InventorySystem(ITEM_CATALOG, GAME_CONFIG.sessionInventoryKey);
-    this.interaction = new InteractionSystem(this.hospital, this.sound, this.inventory);
+    this.puzzles = new PuzzleSystem(this.sound);
+    this.interaction = new InteractionSystem(this.hospital, this.sound, this.inventory, this.puzzles);
     this.player = new PlayerController(this.levels.getCurrentLevel().spawn);
     this.atmosphere = new AtmosphereRenderer(GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
 
@@ -1904,22 +2473,25 @@ class LockedWardEngine {
       if (event.code === 'KeyE' && this.activeScreen === 'gameplay' && !event.repeat) {
         if (this.isDocumentOpen) {
           this.closeDocumentModal();
-        } else if (!this.isInventoryOpen) {
+        } else if (!this.isInventoryOpen && !this.puzzles.isOpen) {
           this.interaction.interact(
             (msg, tone) => this.showToast(msg, tone),
             (title, body) => this.openDocumentModal(title, body),
-            () => this._pulseInventoryPill()
+            () => this._pulseInventoryPill(),
+            () => this._syncInventoryHUD()
           );
           this._syncInventoryHUD();
         }
       } else if (event.code === 'KeyI' && this.activeScreen === 'gameplay' && !event.repeat) {
-        if (!this.isDocumentOpen) {
+        if (!this.isDocumentOpen && !this.puzzles.isOpen) {
           this.toggleInventoryPanel();
         }
       } else if (event.code === 'KeyF') {
         this.atmosphere.flashlightEnabled = !this.atmosphere.flashlightEnabled;
       } else if (event.code === 'Escape') {
-        if (this.isDocumentOpen) {
+        if (this.puzzles.isOpen) {
+          this.puzzles.close();
+        } else if (this.isDocumentOpen) {
           this.closeDocumentModal();
         } else if (this.isInventoryOpen) {
           this.toggleInventoryPanel(false);
@@ -2083,7 +2655,7 @@ class LockedWardEngine {
       this._ui.invCount.classList.toggle('is-ready', count > 0);
     }
     if (this._ui.invPuzzle) {
-      this._ui.invPuzzle.textContent = st.puzzleSolved ? 'RELAY: CALIBRATED' : `RELAY: ${st.puzzleStep}/3`;
+      this._ui.invPuzzle.textContent = st.puzzleSolved ? 'RELAY: AUTHORIZED' : 'RELAY: LOCKED';
       this._ui.invPuzzle.classList.toggle('is-ready', st.puzzleSolved);
     }
   }
@@ -2095,6 +2667,7 @@ class LockedWardEngine {
     if (screenName !== 'gameplay') {
       this.closeDocumentModal();
       this.toggleInventoryPanel(false);
+      this.puzzles.close();
     }
     this.activeScreen = screenName;
 
@@ -2174,7 +2747,7 @@ class LockedWardEngine {
 
     if (isGameplay) {
       const colliders = this.hospital.getColliders(currentLevel, this.interaction.state.unlockedDoors);
-      if (!this.isDocumentOpen && !this.isInventoryOpen) {
+      if (!this.isDocumentOpen && !this.isInventoryOpen && !this.puzzles.isOpen) {
         this.player.update(dt, this.input, colliders, {
           width: GAME_CONFIG.logicalWidth,
           height: GAME_CONFIG.logicalHeight,

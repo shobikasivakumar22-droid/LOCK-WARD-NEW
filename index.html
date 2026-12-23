@@ -337,6 +337,23 @@
         </div>
       </div>
 
+      <!-- Interactive Puzzle Modal (All 6 Puzzle Types) -->
+      <div id="puzzle-modal" class="puzzle-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="puzzle-modal-title" hidden>
+        <div class="puzzle-card">
+          <div class="puzzle-header">
+            <div>
+              <span id="puzzle-modal-tag" class="panel-eyebrow">SECURITY SYSTEM</span>
+              <h3 id="puzzle-modal-title" class="document-title">PUZZLE</h3>
+            </div>
+            <button type="button" id="btn-close-puzzle" class="btn-back">ABORT (ESC)</button>
+          </div>
+
+          <p id="puzzle-instructions" class="puzzle-instructions"></p>
+          <div id="puzzle-stage" class="puzzle-stage"></div>
+          <div id="puzzle-feedback" class="puzzle-feedback" aria-live="polite"></div>
+        </div>
+      </div>
+
       <footer id="hud-bottom" class="hud-bottom is-hidden">
         <span id="gameplay-sector-badge" class="sector-pill">SECTOR-01: ADMISSION WING</span>
         <span class="hud-divider" aria-hidden="true">&bull;</span>

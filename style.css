@@ -904,6 +904,257 @@ body {
   }
 }
 
+/* ==========================================================================
+   Interactive Puzzle Modal (All 6 Puzzle Types)
+   ========================================================================== */
+
+.puzzle-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(4, 6, 8, 0.84);
+  backdrop-filter: blur(5px);
+  opacity: 1;
+  transition: opacity 0.24s ease;
+}
+
+.puzzle-modal.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.puzzle-card {
+  width: min(600px, 94%);
+  padding: 1.35rem 1.5rem;
+  background: #0f1417;
+  border: 1px solid var(--border-hospital);
+  border-top: 2px solid var(--emergency-red-glow);
+  border-radius: 4px;
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.92);
+}
+
+.puzzle-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-bottom: 0.7rem;
+  margin-bottom: 0.8rem;
+  border-bottom: 1px solid var(--border-hospital);
+}
+
+.puzzle-instructions {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--white-muted);
+  margin-bottom: 1rem;
+}
+
+.puzzle-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem;
+  background: rgba(7, 10, 12, 0.9);
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+}
+
+.puzzle-feedback {
+  min-height: 1.4em;
+  margin-top: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: var(--white-muted);
+}
+
+.puzzle-feedback.is-error {
+  color: var(--emergency-red-glow);
+}
+
+.puzzle-feedback.is-success {
+  color: #6bd4b6;
+}
+
+/* 1. Key Tumbler */
+.tumbler-row {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.tumbler-pin {
+  width: 68px;
+  padding: 0.6rem 0.4rem;
+  background: #141a1d;
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  color: var(--white-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.tumbler-pin.is-locked {
+  border-color: #6bd4b6;
+  background: rgba(19, 44, 38, 0.72);
+  color: #c5f2e4;
+}
+
+/* 2. Card Scanner */
+.scanner-track {
+  position: relative;
+  width: 100%;
+  height: 26px;
+  background: #14191c;
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.scanner-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(75, 143, 126, 0.42);
+  border-left: 1px solid #6bd4b6;
+  border-right: 1px solid #6bd4b6;
+}
+
+.scanner-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: var(--emergency-red-glow);
+  box-shadow: 0 0 10px var(--emergency-red-glow);
+}
+
+/* 3. Electrical Circuit Grid */
+.circuit-grid {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.circuit-cell {
+  width: 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #13191c;
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  color: var(--white-muted);
+  font-family: var(--font-mono);
+  font-size: 1.4rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.circuit-cell.is-energized {
+  border-color: #6bd4b6;
+  color: #6bd4b6;
+  background: rgba(19, 44, 38, 0.65);
+  box-shadow: 0 0 12px rgba(107, 212, 182, 0.25);
+}
+
+/* 4. Password Terminal */
+.terminal-display {
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  background: #060b09;
+  border: 1px solid var(--hospital-green);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  letter-spacing: 0.35em;
+  text-align: center;
+  color: #8ce6cb;
+}
+
+.terminal-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  gap: 0.45rem;
+}
+
+.key-btn {
+  padding: 0.55rem;
+  background: #151c1f;
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  color: var(--white-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.key-btn:hover {
+  border-color: var(--white-subtle);
+  background: rgba(34, 77, 67, 0.45);
+}
+
+/* 5. Fuse Replacement */
+.fuse-row {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.fuse-slot {
+  min-width: 82px;
+  padding: 0.65rem 0.5rem;
+  background: #171516;
+  border: 1px solid var(--border-red);
+  border-radius: 3px;
+  color: var(--white-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  cursor: pointer;
+  text-align: center;
+}
+
+.fuse-slot.is-filled {
+  border-color: #6bd4b6;
+  background: rgba(19, 44, 38, 0.65);
+  color: #c5f2e4;
+}
+
+/* 6. Generator Sequence */
+.gen-seq-list {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.gen-switch-btn {
+  padding: 0.65rem 0.85rem;
+  background: #14191c;
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  color: var(--white-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.gen-switch-btn.is-active {
+  border-color: #6bd4b6;
+  background: rgba(19, 44, 38, 0.78);
+  color: #c5f2e4;
+}
+
 /* Contextual Interaction Toast */
 .interaction-toast {
   position: absolute;
