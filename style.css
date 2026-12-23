@@ -1,29 +1,29 @@
 /* ==========================================================================
-   LOCKED WARD — Dark Abandoned Hospital Theme & Responsive Container
+   LOCKED WARD — Horror Main Menu, Atmospheric Fog, Emergency Lights & UI
+   Palette: Dark Charcoal, Hospital Green, Emergency Red, Subtle White Light
    ========================================================================== */
 
 :root {
-  /* Core Hospital Horror Palette */
-  --bg-abyss: #050709;
-  --bg-slate: #0b0f13;
-  --bg-panel: rgba(11, 16, 20, 0.86);
-  --bg-panel-elevated: rgba(17, 25, 30, 0.92);
+  /* Core Palette */
+  --charcoal-deep: #090b0d;
+  --charcoal-base: #111518;
+  --charcoal-elevated: rgba(18, 23, 26, 0.88);
 
-  /* Oxidized Clinical & Rust Accents */
-  --clinical-teal: #274e4b;
-  --clinical-glow: #4f8a83;
-  --blood-crimson: #8f1d24;
-  --blood-bright: #c43038;
-  --fluorescent-amber: #c9a959;
+  --hospital-green-dark: #132c26;
+  --hospital-green: #224d43;
+  --hospital-green-glow: #4b8f7e;
 
-  /* Typography & Borders */
-  --text-primary: #d8dfd9;
-  --text-muted: #7c8b87;
-  --text-dim: #4c5856;
-  --border-subtle: rgba(118, 152, 145, 0.18);
-  --border-crimson: rgba(196, 48, 56, 0.42);
+  --emergency-red-dark: #6e0e14;
+  --emergency-red: #b81d26;
+  --emergency-red-glow: #ff3642;
 
-  /* Typography Stacks (Self-contained, zero external requests) */
+  --white-subtle: #e4ebe8;
+  --white-muted: #8a9994;
+  --white-dim: #4c5955;
+
+  --border-hospital: rgba(75, 143, 126, 0.24);
+  --border-red: rgba(255, 54, 66, 0.48);
+
   --font-display: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --font-ui: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   --font-mono: "Cascadia Code", "Consolas", "Courier New", monospace;
@@ -42,40 +42,40 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: var(--bg-abyss);
-  color: var(--text-primary);
+  background-color: var(--charcoal-deep);
+  color: var(--white-subtle);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
 
-/* Outer stage centers the 16:9 game container on any screen */
+/* Outer Stage */
 .viewport-stage {
   width: 100vw;
   height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(0.5rem, 1.8vw, 1.5rem);
+  padding: clamp(0.4rem, 1.5vw, 1.25rem);
   background:
-    radial-gradient(circle at 50% 42%, rgba(28, 54, 52, 0.18) 0%, transparent 58%),
-    radial-gradient(circle at 50% 50%, #090c10 0%, #030406 100%);
+    radial-gradient(circle at 50% 40%, rgba(34, 77, 67, 0.16) 0%, transparent 60%),
+    radial-gradient(circle at 50% 50%, #0d1013 0%, #050608 100%);
 }
 
-/* Responsive 16:9 Game Container */
+/* Responsive 16:9 Container */
 .game-container {
   position: relative;
-  width: min(100%, calc((100vh - 2rem) * 16 / 9));
+  width: min(100%, calc((100vh - 1.6rem) * 16 / 9));
   aspect-ratio: 16 / 9;
   max-width: 1440px;
-  background-color: #06080a;
-  border: 1px solid var(--border-subtle);
+  background-color: var(--charcoal-deep);
+  border: 1px solid var(--border-hospital);
   border-radius: 6px;
   overflow: hidden;
   box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.88),
-    0 0 0 1px rgba(255, 255, 255, 0.03) inset,
-    0 0 45px rgba(39, 78, 75, 0.14);
+    0 28px 80px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(228, 235, 232, 0.04) inset,
+    0 0 50px rgba(34, 77, 67, 0.16);
 }
 
 #game-canvas {
@@ -87,59 +87,128 @@ body {
 }
 
 /* ==========================================================================
-   Atmospheric Post-Processing Overlays
+   Abandoned Hospital Background, Fog & Glowing Emergency Lights
    ========================================================================== */
 
+.hospital-backdrop,
+.fog-layer,
+.emergency-light,
 .atmosphere-vignette,
-.atmosphere-scanlines,
-.atmosphere-flicker {
+.atmosphere-scanlines {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
+/* Subtle architectural tile & hallway vignette */
+.hospital-backdrop {
+  background:
+    linear-gradient(to bottom, rgba(9, 11, 13, 0.65) 0%, rgba(19, 44, 38, 0.12) 55%, rgba(9, 11, 13, 0.85) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(228, 235, 232, 0.015) 0px,
+      rgba(228, 235, 232, 0.015) 1px,
+      transparent 1px,
+      transparent 80px
+    );
+  z-index: 2;
+}
+
+/* Drifting Atmospheric Fog */
+.fog-layer {
+  width: 200%;
+  height: 100%;
+  opacity: 0.42;
+  z-index: 3;
+  transition: opacity 0.4s ease;
+}
+
+.fog-layer-1 {
+  background:
+    radial-gradient(ellipse 35% 45% at 25% 70%, rgba(75, 143, 126, 0.16), transparent 70%),
+    radial-gradient(ellipse 40% 50% at 70% 45%, rgba(228, 235, 232, 0.08), transparent 72%);
+  animation: fog-drift-slow 34s linear infinite;
+}
+
+.fog-layer-2 {
+  background:
+    radial-gradient(ellipse 45% 40% at 45% 80%, rgba(34, 77, 67, 0.2), transparent 68%),
+    radial-gradient(ellipse 30% 35% at 85% 65%, rgba(228, 235, 232, 0.06), transparent 70%);
+  animation: fog-drift-fast 22s linear infinite reverse;
+}
+
+.game-container.no-fog .fog-layer {
+  opacity: 0;
+}
+
+@keyframes fog-drift-slow {
+  0% { transform: translateX(0); }
+  50% { transform: translateX(-25%); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes fog-drift-fast {
+  0% { transform: translateX(-20%); }
+  50% { transform: translateX(0); }
+  100% { transform: translateX(-20%); }
+}
+
+/* Glowing Emergency Red Lights */
+.emergency-light {
+  z-index: 4;
+  transition: opacity 0.3s ease;
+}
+
+.emergency-light-left {
+  background: radial-gradient(circle at 8% 12%, rgba(255, 54, 66, 0.24) 0%, rgba(184, 29, 38, 0.08) 22%, transparent 48%);
+  animation: emergency-pulse 3.6s ease-in-out infinite;
+}
+
+.emergency-light-right {
+  background: radial-gradient(circle at 92% 14%, rgba(255, 54, 66, 0.2) 0%, rgba(184, 29, 38, 0.06) 20%, transparent 45%);
+  animation: emergency-pulse 3.6s ease-in-out 1.8s infinite;
+}
+
+.game-container.no-flicker .emergency-light {
+  animation: none;
+  opacity: 0.45;
+}
+
+@keyframes emergency-pulse {
+  0%, 100% { opacity: 0.25; }
+  45% { opacity: 0.95; }
+  55% { opacity: 0.85; }
+}
+
 .atmosphere-vignette {
   background: radial-gradient(
     ellipse at center,
-    transparent 48%,
-    rgba(3, 5, 7, 0.55) 80%,
-    rgba(2, 3, 4, 0.92) 100%
+    transparent 42%,
+    rgba(6, 8, 9, 0.58) 78%,
+    rgba(4, 5, 6, 0.94) 100%
   );
-  z-index: 2;
+  z-index: 5;
 }
 
 .atmosphere-scanlines {
   background: repeating-linear-gradient(
     to bottom,
-    rgba(255, 255, 255, 0.015) 0px,
-    rgba(255, 255, 255, 0.015) 1px,
+    rgba(228, 235, 232, 0.018) 0px,
+    rgba(228, 235, 232, 0.018) 1px,
     transparent 1px,
     transparent 3px
   );
   opacity: 0.45;
-  z-index: 3;
+  z-index: 6;
+  transition: opacity 0.3s ease;
 }
 
-.atmosphere-flicker {
-  background: radial-gradient(circle at 50% 12%, rgba(164, 204, 194, 0.06), transparent 60%);
-  animation: fluorescent-flicker 7.5s infinite;
-  z-index: 4;
-}
-
-@keyframes fluorescent-flicker {
-  0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
-    opacity: 0.85;
-  }
-  20%, 24%, 55% {
-    opacity: 0.25;
-  }
-  22% {
-    opacity: 0.08;
-  }
+.atmosphere-scanlines.is-disabled {
+  opacity: 0;
 }
 
 /* ==========================================================================
-   HUD & Title Overlay
+   Top & Bottom HUD
    ========================================================================== */
 
 .hud-top {
@@ -147,20 +216,21 @@ body {
   top: 0;
   left: 0;
   right: 0;
-  z-index: 10;
+  z-index: 12;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem 1.15rem;
+  padding: 0.7rem 1.2rem;
   font-family: var(--font-mono);
-  font-size: clamp(0.65rem, 0.9vw, 0.78rem);
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-  background: linear-gradient(to bottom, rgba(4, 6, 8, 0.82), transparent);
+  font-size: clamp(0.62rem, 0.85vw, 0.76rem);
+  letter-spacing: 0.09em;
+  color: var(--white-muted);
+  background: linear-gradient(to bottom, rgba(6, 8, 9, 0.85), transparent);
   pointer-events: none;
 }
 
-.hud-badge {
+.hud-badge,
+.hud-telemetry {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -170,215 +240,514 @@ body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: var(--blood-bright);
-  box-shadow: 0 0 8px var(--blood-bright);
-  animation: pulse-dot 2.4s ease-in-out infinite;
-}
-
-@keyframes pulse-dot {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.45;
-    transform: scale(0.82);
-  }
-}
-
-.hud-telemetry {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
+  background-color: var(--emergency-red-glow);
+  box-shadow: 0 0 10px var(--emergency-red-glow);
+  animation: emergency-pulse 2s ease-in-out infinite;
 }
 
 .hud-divider {
-  color: var(--text-dim);
+  color: var(--white-dim);
 }
 
-/* Center UI Overlay */
-.ui-overlay {
+/* ==========================================================================
+   Screen System & Smooth Transitions
+   ========================================================================== */
+
+.menu-screen {
   position: absolute;
   inset: 0;
-  z-index: 8;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem;
-  background: radial-gradient(circle at center, rgba(5, 8, 10, 0.55), rgba(3, 5, 7, 0.8));
-  transition: opacity 0.28s ease, visibility 0.28s ease;
-}
-
-.ui-overlay.is-hidden {
+  padding: clamp(1rem, 3vw, 2.5rem);
   opacity: 0;
-  visibility: hidden;
+  transform: translateY(10px) scale(0.99);
   pointer-events: none;
+  transition: opacity 0.32s ease, transform 0.32s ease;
 }
 
-.title-card {
+.menu-screen.is-active {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+/* ==========================================================================
+   Main Menu Layout & Animated Title
+   ========================================================================== */
+
+.menu-layout {
   width: min(560px, 92%);
-  padding: clamp(1.25rem, 2.5vw, 2rem);
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-top: 2px solid var(--blood-crimson);
-  border-radius: 4px;
-  backdrop-filter: blur(6px);
-  box-shadow:
-    0 20px 50px rgba(0, 0, 0, 0.75),
-    0 0 30px rgba(143, 29, 36, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
+  gap: clamp(0.9rem, 2vh, 1.5rem);
 }
 
-.eyebrow {
+.emergency-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.28rem 0.75rem;
+  border: 1px solid var(--border-red);
+  border-radius: 2px;
+  background: rgba(110, 14, 20, 0.28);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.22em;
-  color: var(--fluorescent-amber);
-  margin-bottom: 0.45rem;
-  opacity: 0.9;
+  font-size: clamp(0.6rem, 0.8vw, 0.72rem);
+  letter-spacing: 0.2em;
+  color: #f3b5b9;
+  margin-bottom: 0.65rem;
+}
+
+.beacon-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--emergency-red-glow);
+  box-shadow: 0 0 8px var(--emergency-red-glow);
+  animation: emergency-pulse 1.4s infinite;
 }
 
 .game-title {
+  position: relative;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 4.4vw, 3.35rem);
+  font-size: clamp(2.4rem, 5.5vw, 4.35rem);
   font-weight: 700;
-  letter-spacing: 0.18em;
-  color: #e6ece7;
+  letter-spacing: 0.2em;
+  line-height: 1.05;
+  color: var(--white-subtle);
   text-shadow:
-    0 0 18px rgba(196, 48, 56, 0.35),
-    0 4px 12px rgba(0, 0, 0, 0.9);
-  margin-bottom: 0.4rem;
+    0 0 24px rgba(228, 235, 232, 0.22),
+    0 0 42px rgba(184, 29, 38, 0.35),
+    0 6px 18px rgba(0, 0, 0, 0.95);
+  animation: title-breathe 5.5s ease-in-out infinite;
+}
+
+@keyframes title-breathe {
+  0%, 100% {
+    letter-spacing: 0.2em;
+    text-shadow:
+      0 0 22px rgba(228, 235, 232, 0.2),
+      0 0 38px rgba(184, 29, 38, 0.3),
+      0 6px 18px rgba(0, 0, 0, 0.95);
+  }
+  50% {
+    letter-spacing: 0.23em;
+    text-shadow:
+      0 0 32px rgba(228, 235, 232, 0.35),
+      0 0 54px rgba(255, 54, 66, 0.45),
+      0 6px 18px rgba(0, 0, 0, 0.95);
+  }
 }
 
 .game-subtitle {
-  font-size: 0.88rem;
-  color: var(--text-muted);
-  letter-spacing: 0.03em;
-  margin-bottom: 1.35rem;
+  font-family: var(--font-mono);
+  font-size: clamp(0.66rem, 0.95vw, 0.82rem);
+  letter-spacing: 0.22em;
+  color: var(--hospital-green-glow);
+  margin-top: 0.45rem;
 }
 
-/* 5-Level Scalable Architecture Selector */
-.level-selector {
+/* Menu Navigation Buttons */
+.menu-nav {
+  width: min(370px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.menu-btn {
+  position: relative;
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: clamp(0.62rem, 1.2vh, 0.85rem) 1.1rem;
+  background: linear-gradient(90deg, rgba(17, 21, 24, 0.9) 0%, rgba(19, 44, 38, 0.35) 100%);
+  border: 1px solid var(--border-hospital);
+  border-left: 3px solid var(--hospital-green);
+  border-radius: 3px;
+  color: var(--white-subtle);
+  font-family: var(--font-mono);
+  font-size: clamp(0.78rem, 1.05vw, 0.92rem);
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    background 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.menu-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(255, 54, 66, 0.16), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.menu-btn:hover,
+.menu-btn:focus-visible {
+  outline: none;
+  transform: translateX(6px);
+  border-color: var(--white-subtle);
+  border-left-color: var(--emergency-red-glow);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.65),
+    0 0 18px rgba(255, 54, 66, 0.22);
+}
+
+.menu-btn:hover::before,
+.menu-btn:focus-visible::before {
+  opacity: 1;
+}
+
+.menu-btn-primary {
+  background: linear-gradient(90deg, rgba(110, 14, 20, 0.55) 0%, rgba(17, 21, 24, 0.92) 100%);
+  border-color: var(--border-red);
+  border-left-color: var(--emergency-red-glow);
+}
+
+.btn-index {
+  position: relative;
+  font-size: 0.7rem;
+  color: var(--white-muted);
+  transition: color 0.2s ease;
+}
+
+.menu-btn:hover .btn-index {
+  color: var(--emergency-red-glow);
+}
+
+.btn-label {
+  position: relative;
+  flex: 1;
   text-align: left;
-  background: var(--bg-panel-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-  padding: 0.85rem 1rem;
-  margin-bottom: 1.35rem;
+  font-weight: 600;
 }
 
-.level-selector-header {
+.btn-arrow {
+  position: relative;
+  opacity: 0;
+  transform: translateX(-6px);
+  color: var(--white-subtle);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.menu-btn:hover .btn-arrow,
+.menu-btn:focus-visible .btn-arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.menu-footnote {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  color: var(--white-muted);
+}
+
+/* ==========================================================================
+   Sub-Screens (Level Select, How To Play, Settings, Credits)
+   ========================================================================== */
+
+.panel-card {
+  width: min(680px, 94%);
+  max-height: 82vh;
+  overflow-y: auto;
+  padding: clamp(1.1rem, 2.2vw, 1.85rem);
+  background: var(--charcoal-elevated);
+  border: 1px solid var(--border-hospital);
+  border-top: 2px solid var(--emergency-red);
+  border-radius: 4px;
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.85),
+    0 0 36px rgba(19, 44, 38, 0.22);
+}
+
+.panel-wide {
+  width: min(820px, 95%);
+}
+
+.panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.9rem;
+  margin-bottom: 1.1rem;
+  border-bottom: 1px solid var(--border-hospital);
+}
+
+.panel-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  color: var(--hospital-green-glow);
+  margin-bottom: 0.25rem;
+}
+
+.panel-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.4vw, 1.75rem);
+  letter-spacing: 0.14em;
+  color: var(--white-subtle);
+}
+
+.btn-back,
+.btn-action {
+  appearance: none;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.12em;
+  padding: 0.52rem 0.95rem;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-back {
+  background: rgba(17, 21, 24, 0.9);
+  border: 1px solid var(--border-hospital);
+  color: var(--white-muted);
+}
+
+.btn-back:hover {
+  border-color: var(--white-subtle);
+  color: var(--white-subtle);
+}
+
+.btn-action {
+  background: linear-gradient(180deg, var(--emergency-red) 0%, var(--emergency-red-dark) 100%);
+  border: 1px solid var(--emergency-red-glow);
+  color: var(--white-subtle);
+  box-shadow: 0 4px 18px rgba(184, 29, 38, 0.35);
+}
+
+.btn-action:hover {
+  filter: brightness(1.12);
+  box-shadow: 0 4px 24px rgba(255, 54, 66, 0.5);
+}
+
+/* Level Select Grid */
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 1.15rem;
+}
+
+.level-card {
+  appearance: none;
+  text-align: left;
+  padding: 0.8rem;
+  background: rgba(11, 14, 16, 0.92);
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  color: var(--white-subtle);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.level-card:hover {
+  border-color: var(--hospital-green-glow);
+  transform: translateY(-2px);
+}
+
+.level-card.is-selected {
+  background: rgba(110, 14, 20, 0.24);
+  border-color: var(--emergency-red-glow);
+  box-shadow: 0 0 18px rgba(255, 54, 66, 0.2);
+}
+
+.level-card-code {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  color: var(--hospital-green-glow);
+  margin-bottom: 0.3rem;
+}
+
+.level-card.is-selected .level-card-code {
+  color: #f3b5b9;
+}
+
+.level-card-name {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+.level-card-brief {
+  display: block;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--white-muted);
+}
+
+.panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-hospital);
+}
+
+.panel-status {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--white-muted);
+}
+
+/* How To Play */
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1.25rem;
+}
+
+.guide-block h3 {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: var(--hospital-green-glow);
+  margin-bottom: 0.65rem;
+}
+
+.control-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--white-subtle);
+}
+
+.guide-copy {
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--white-muted);
+  margin-bottom: 0.75rem;
+}
+
+/* Settings */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0.9rem;
+  background: rgba(11, 14, 16, 0.75);
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.setting-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.setting-info strong {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+}
+
+.setting-info small {
+  font-size: 0.74rem;
+  color: var(--white-muted);
+}
+
+.setting-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.setting-value {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  min-width: 2.6rem;
+  text-align: right;
+  color: var(--hospital-green-glow);
+}
+
+input[type="range"] {
+  accent-color: var(--emergency-red-glow);
+}
+
+.toggle-switch {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--emergency-red-glow);
+  cursor: pointer;
+}
+
+/* Credits */
+.credits-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.credit-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  color: var(--text-muted);
-  margin-bottom: 0.65rem;
+  gap: 1rem;
+  padding: 0.7rem 0.9rem;
+  background: rgba(11, 14, 16, 0.75);
+  border-left: 2px solid var(--hospital-green);
+  border-radius: 2px;
 }
 
-.sector-code {
-  color: var(--clinical-glow);
-}
-
-.level-tabs {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.4rem;
-  margin-bottom: 0.65rem;
-}
-
-.level-tab {
-  appearance: none;
-  background: rgba(10, 14, 18, 0.9);
-  border: 1px solid var(--border-subtle);
-  border-radius: 3px;
-  color: var(--text-muted);
+.credit-role {
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  padding: 0.42rem 0.25rem;
-  cursor: pointer;
-  transition: all 0.18s ease;
+  letter-spacing: 0.1em;
+  color: var(--white-muted);
 }
 
-.level-tab:hover {
-  border-color: var(--clinical-glow);
-  color: var(--text-primary);
-}
-
-.level-tab.is-active {
-  background: rgba(143, 29, 36, 0.24);
-  border-color: var(--blood-bright);
-  color: #f2e8e8;
-  box-shadow: 0 0 12px rgba(196, 48, 56, 0.22);
-}
-
-.level-brief {
-  font-size: 0.82rem;
-  line-height: 1.45;
-  color: var(--text-primary);
-  min-height: 2.4em;
-}
-
-/* Action Buttons */
-.action-row {
-  display: flex;
-  justify-content: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.btn {
-  appearance: none;
+.credit-name {
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  letter-spacing: 0.12em;
-  padding: 0.68rem 1.25rem;
-  border-radius: 3px;
-  cursor: pointer;
-  transition: all 0.18s ease;
+  color: var(--white-subtle);
 }
 
-.btn-primary {
-  background: linear-gradient(180deg, #8f1d24 0%, #681318 100%);
-  border: 1px solid var(--blood-bright);
-  color: #f4ecec;
-  box-shadow: 0 4px 16px rgba(143, 29, 36, 0.35);
-}
-
-.btn-primary:hover {
-  background: linear-gradient(180deg, #a8242c 0%, #7d171e 100%);
-  box-shadow: 0 4px 20px rgba(196, 48, 56, 0.5);
-}
-
-.btn-ghost {
-  background: rgba(18, 28, 30, 0.75);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-}
-
-.btn-ghost:hover {
-  border-color: var(--clinical-glow);
-  background: rgba(39, 78, 75, 0.28);
-}
-
-/* Bottom Controls Strip */
+/* Bottom Gameplay HUD */
 .hud-bottom {
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
-  z-index: 10;
+  z-index: 12;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.55rem;
+  gap: 0.65rem;
   padding: 0.65rem 1rem;
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  color: var(--text-muted);
-  background: linear-gradient(to top, rgba(4, 6, 8, 0.85), transparent);
+  color: var(--white-muted);
+  background: linear-gradient(to top, rgba(6, 8, 9, 0.88), transparent);
   transition: opacity 0.25s ease;
 }
 
@@ -387,13 +756,18 @@ body {
   pointer-events: none;
 }
 
+.sector-pill {
+  color: var(--hospital-green-glow);
+  letter-spacing: 0.08em;
+}
+
 .hint-key {
   display: inline-block;
-  padding: 0.12rem 0.38rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: 3px;
-  background: rgba(15, 22, 26, 0.85);
-  color: var(--text-primary);
+  padding: 0.1rem 0.36rem;
+  border: 1px solid var(--border-hospital);
+  border-radius: 2px;
+  background: rgba(17, 21, 24, 0.9);
+  color: var(--white-subtle);
   font-size: 0.68rem;
 }
 
@@ -401,7 +775,7 @@ body {
   appearance: none;
   background: none;
   border: none;
-  color: var(--fluorescent-amber);
+  color: #f3b5b9;
   font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.08em;
@@ -411,25 +785,22 @@ body {
 }
 
 .btn-inline:hover {
-  color: #e6c97a;
+  color: var(--emergency-red-glow);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 680px) {
   .hud-top {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.6rem;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.58rem;
   }
 
-  .title-card {
-    padding: 1rem;
+  .panel-footer {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .level-tabs {
-    gap: 0.25rem;
-  }
-
-  .hud-bottom {
-    font-size: 0.62rem;
-    flex-wrap: wrap;
+  .credit-item {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

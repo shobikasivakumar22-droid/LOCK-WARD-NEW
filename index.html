@@ -10,22 +10,26 @@
 </head>
 <body>
   <main class="viewport-stage" aria-label="Locked Ward Game Viewport">
-    <section id="game-container" class="game-container" role="application" aria-label="Locked Ward Canvas Container">
-      <!-- Primary HTML5 2D Rendering Surface -->
+    <section id="game-container" class="game-container" role="application" aria-label="Locked Ward Container">
+      <!-- Primary HTML5 2D Canvas -->
       <canvas id="game-canvas" width="1280" height="720" tabindex="0">
         Your browser does not support the HTML5 Canvas element required to run LOCKED WARD.
       </canvas>
 
-      <!-- Subtle Atmospheric Lighting & Post-Process Layers -->
+      <!-- Abandoned Hospital Atmospheric Layers -->
+      <div class="hospital-backdrop" aria-hidden="true"></div>
+      <div class="fog-layer fog-layer-1" aria-hidden="true"></div>
+      <div class="fog-layer fog-layer-2" aria-hidden="true"></div>
+      <div class="emergency-light emergency-light-left" aria-hidden="true"></div>
+      <div class="emergency-light emergency-light-right" aria-hidden="true"></div>
       <div class="atmosphere-vignette" aria-hidden="true"></div>
-      <div class="atmosphere-scanlines" aria-hidden="true"></div>
-      <div class="atmosphere-flicker" aria-hidden="true"></div>
+      <div id="scanlines-layer" class="atmosphere-scanlines" aria-hidden="true"></div>
 
-      <!-- Minimal Top Status Strip -->
+      <!-- Top Telemetry Strip -->
       <header class="hud-top" aria-label="System Status">
         <div class="hud-badge">
           <span class="status-dot" aria-hidden="true"></span>
-          <span id="hud-ward-label">FACILITY: ST. JUDE ANNEX // WARD 04</span>
+          <span id="hud-ward-label">FACILITY: ST. JUDE ANNEX // WARD 01</span>
         </div>
         <div class="hud-telemetry">
           <span id="hud-level-indicator">LEVEL 01 / 05</span>
@@ -34,44 +38,212 @@
         </div>
       </header>
 
-      <!-- Foundation Title & Scalable Level Architecture Overlay -->
-      <div id="ui-overlay" class="ui-overlay">
-        <div class="title-card">
-          <p class="eyebrow">ST. JUDE PSYCHIATRIC ANNEX &bull; EST. 1964</p>
-          <h1 class="game-title" data-text="LOCKED WARD">LOCKED WARD</h1>
-          <p class="game-subtitle">
-            2D Survival Horror Escape &mdash; Move cursor to sweep flashlight beam
-          </p>
-
-          <div class="level-selector" role="group" aria-label="5-Level Architecture Preview">
-            <div class="level-selector-header">
-              <span>SECTOR ARCHITECTURE (5 LEVELS)</span>
-              <span id="active-sector-code" class="sector-code">SECTOR-01</span>
+      <!-- ================================================================
+           SCREEN 1: MAIN MENU
+           ================================================================ -->
+      <section id="screen-main-menu" class="menu-screen is-active" aria-label="Main Menu">
+        <div class="menu-layout">
+          <div class="title-block">
+            <div class="emergency-tag">
+              <span class="beacon-dot" aria-hidden="true"></span>
+              <span>QUARANTINE LOCKDOWN ACTIVE</span>
             </div>
-            <div id="level-tabs" class="level-tabs"></div>
-            <p id="level-brief" class="level-brief"></p>
+            <h1 class="game-title" data-text="LOCKED WARD">LOCKED WARD</h1>
+            <p class="game-subtitle">ST. JUDE PSYCHIATRIC ANNEX &bull; 2D SURVIVAL HORROR</p>
           </div>
 
-          <div class="action-row">
-            <button id="btn-toggle-hud" type="button" class="btn btn-primary">
-              INSPECT CANVAS
+          <nav class="menu-nav" aria-label="Primary Menu">
+            <button type="button" class="menu-btn menu-btn-primary" data-action="play">
+              <span class="btn-index">01</span>
+              <span class="btn-label">PLAY GAME</span>
+              <span class="btn-arrow" aria-hidden="true">&rarr;</span>
             </button>
-            <button id="btn-toggle-light" type="button" class="btn btn-ghost">
-              FLASHLIGHT: ON
+            <button type="button" class="menu-btn" data-action="level-select">
+              <span class="btn-index">02</span>
+              <span class="btn-label">LEVEL SELECT</span>
+              <span class="btn-arrow" aria-hidden="true">&rarr;</span>
             </button>
+            <button type="button" class="menu-btn" data-action="how-to-play">
+              <span class="btn-index">03</span>
+              <span class="btn-label">HOW TO PLAY</span>
+              <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+            </button>
+            <button type="button" class="menu-btn" data-action="settings">
+              <span class="btn-index">04</span>
+              <span class="btn-label">SETTINGS</span>
+              <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+            </button>
+            <button type="button" class="menu-btn" data-action="credits">
+              <span class="btn-index">05</span>
+              <span class="btn-label">CREDITS</span>
+              <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+            </button>
+          </nav>
+
+          <p class="menu-footnote">
+            MOVE CURSOR TO SWEEP FLASHLIGHT &bull; PRESS <span class="hint-key">F</span> TO TOGGLE BEAM
+          </p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SCREEN 2: LEVEL SELECT (5 SCALABLE LEVELS)
+           ================================================================ -->
+      <section id="screen-level-select" class="menu-screen" aria-label="Level Select" hidden>
+        <div class="panel-card panel-wide">
+          <div class="panel-header">
+            <div>
+              <p class="panel-eyebrow">SECTOR DIRECTORY</p>
+              <h2 class="panel-title">SELECT HOSPITAL WARD</h2>
+            </div>
+            <button type="button" class="btn-back" data-action="back">&larr; BACK</button>
+          </div>
+
+          <div id="level-grid" class="level-grid"></div>
+
+          <div class="panel-footer">
+            <span id="selected-level-summary" class="panel-status">SECTOR-01 READY</span>
+            <button type="button" id="btn-launch-level" class="btn-action">ENTER SELECTED WARD</button>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Minimal Bottom Controls Hint (Visible when inspecting canvas) -->
+      <!-- ================================================================
+           SCREEN 3: HOW TO PLAY
+           ================================================================ -->
+      <section id="screen-how-to-play" class="menu-screen" aria-label="How To Play" hidden>
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <p class="panel-eyebrow">SURVIVAL PROTOCOL</p>
+              <h2 class="panel-title">HOW TO PLAY</h2>
+            </div>
+            <button type="button" class="btn-back" data-action="back">&larr; BACK</button>
+          </div>
+
+          <div class="guide-grid">
+            <div class="guide-block">
+              <h3>CONTROLS</h3>
+              <ul class="control-list">
+                <li><span class="hint-key">W A S D</span> / <span class="hint-key">ARROWS</span> Move through corridors</li>
+                <li><span class="hint-key">MOUSE</span> Aim flashlight beam</li>
+                <li><span class="hint-key">F</span> Toggle flashlight power</li>
+                <li><span class="hint-key">E</span> Interact / Unlock doors &amp; notes</li>
+                <li><span class="hint-key">SHIFT</span> Sprint (drains stamina)</li>
+                <li><span class="hint-key">ESC</span> Return to Main Menu</li>
+              </ul>
+            </div>
+            <div class="guide-block">
+              <h3>ESCAPE OBJECTIVES</h3>
+              <p class="guide-copy">
+                Navigate five locked sectors of the abandoned St. Jude Psychiatric Annex.
+                Locate keycards, restore emergency breakers, and evade whatever still stalks the dark.
+              </p>
+              <p class="guide-copy">
+                Conserve your flashlight when hiding—light reveals your path, but also draws attention.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SCREEN 4: SETTINGS
+           ================================================================ -->
+      <section id="screen-settings" class="menu-screen" aria-label="Settings" hidden>
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <p class="panel-eyebrow">SYSTEM CONFIGURATION</p>
+              <h2 class="panel-title">SETTINGS</h2>
+            </div>
+            <button type="button" class="btn-back" data-action="back">&larr; BACK</button>
+          </div>
+
+          <div class="settings-list">
+            <label class="setting-row" for="setting-volume">
+              <span class="setting-info">
+                <strong>MASTER AUDIO VOLUME</strong>
+                <small>Controls ambient hospital drones and SFX</small>
+              </span>
+              <span class="setting-control">
+                <input id="setting-volume" type="range" min="0" max="100" value="75" />
+                <span id="setting-volume-val" class="setting-value">75%</span>
+              </span>
+            </label>
+
+            <label class="setting-row" for="setting-fog">
+              <span class="setting-info">
+                <strong>ATMOSPHERIC FOG</strong>
+                <small>Drifting corridor mist &amp; particle density</small>
+              </span>
+              <input id="setting-fog" class="toggle-switch" type="checkbox" checked />
+            </label>
+
+            <label class="setting-row" for="setting-flicker">
+              <span class="setting-info">
+                <strong>EMERGENCY LIGHT FLICKER</strong>
+                <small>Pulsing red beacons &amp; fluorescent instability</small>
+              </span>
+              <input id="setting-flicker" class="toggle-switch" type="checkbox" checked />
+            </label>
+
+            <label class="setting-row" for="setting-scanlines">
+              <span class="setting-info">
+                <strong>CRT SCANLINE FILTER</strong>
+                <small>Subtle surveillance monitor overlay</small>
+              </span>
+              <input id="setting-scanlines" class="toggle-switch" type="checkbox" checked />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SCREEN 5: CREDITS
+           ================================================================ -->
+      <section id="screen-credits" class="menu-screen" aria-label="Credits" hidden>
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <p class="panel-eyebrow">DOSSIER // PRODUCTION</p>
+              <h2 class="panel-title">CREDITS</h2>
+            </div>
+            <button type="button" class="btn-back" data-action="back">&larr; BACK</button>
+          </div>
+
+          <div class="credits-list">
+            <div class="credit-item">
+              <span class="credit-role">GAME CONCEPT &amp; DIRECTION</span>
+              <span class="credit-name">LOCKED WARD STUDIO</span>
+            </div>
+            <div class="credit-item">
+              <span class="credit-role">ENGINE &amp; ARCHITECTURE</span>
+              <span class="credit-name">HTML5 CANVAS &bull; CSS3 &bull; VANILLA JS</span>
+            </div>
+            <div class="credit-item">
+              <span class="credit-role">ATMOSPHERE &amp; LIGHTING</span>
+              <span class="credit-name">2D DYNAMIC MASK &amp; FOG PIPELINE</span>
+            </div>
+            <div class="credit-item">
+              <span class="credit-role">BUILD VERSION</span>
+              <span class="credit-name">FOUNDATION v0.2 &mdash; 5-SECTOR READY</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           IN-GAME / CANVAS PREVIEW HUD
+           ================================================================ -->
       <footer id="hud-bottom" class="hud-bottom is-hidden">
-        <span class="hint-key">MOUSE</span> Sweep Beam
+        <span id="gameplay-sector-badge" class="sector-pill">SECTOR-01: ADMISSION WING</span>
         <span class="hud-divider" aria-hidden="true">&bull;</span>
-        <span class="hint-key">F</span> Toggle Flashlight
+        <span class="hint-key">F</span> Flashlight
         <span class="hud-divider" aria-hidden="true">&bull;</span>
-        <span class="hint-key">1-5</span> Switch Sector Preview
+        <span class="hint-key">1-5</span> Switch Ward
         <span class="hud-divider" aria-hidden="true">&bull;</span>
-        <button id="btn-show-menu" type="button" class="btn-inline">RETURN TO OVERLAY</button>
+        <button id="btn-return-menu" type="button" class="btn-inline">MAIN MENU (ESC)</button>
       </footer>
     </section>
   </main>

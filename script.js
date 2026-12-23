@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * LOCKED WARD — 2D Horror Escape Engine Foundation
+ * LOCKED WARD — 2D Horror Escape Engine & Main Menu Controller
  * Pure HTML5 Canvas, CSS3, and Vanilla JavaScript.
  * Scalable architecture supporting 5+ modular hospital levels.
  */
@@ -11,6 +11,7 @@ const GAME_CONFIG = Object.freeze({
   logicalWidth: 1280,
   logicalHeight: 720,
   maxDeltaSeconds: 0.05,
+  storageKey: 'locked_ward_settings_v1',
   assetPaths: Object.freeze({
     images: 'assets/images/',
     audio: 'assets/audio/',
@@ -28,8 +29,8 @@ const LEVEL_BLUEPRINTS = [
     code: 'SECTOR-01',
     name: 'Admission Wing',
     ward: 'WARD 01 // INTAKE & RECEPTION',
-    ambientColor: '#0c1517',
-    accentColor: '#3a6b65',
+    ambientColor: '#0c1816',
+    accentColor: '#2b5e52',
     flickerRate: 0.08,
     dustCount: 28,
     brief: 'Flooded reception desk, shattered triage glass, and the rusted intake gate.',
@@ -39,8 +40,8 @@ const LEVEL_BLUEPRINTS = [
     code: 'SECTOR-02',
     name: 'Isolation Corridor',
     ward: 'WARD 02 // QUARANTINE CELLS',
-    ambientColor: '#0c1216',
-    accentColor: '#33596b',
+    ambientColor: '#0b1416',
+    accentColor: '#26534e',
     flickerRate: 0.14,
     dustCount: 34,
     brief: 'Padded cells with scratched observation slits and an erratic power relay.',
@@ -50,8 +51,8 @@ const LEVEL_BLUEPRINTS = [
     code: 'SECTOR-03',
     name: 'Surgical Theater',
     ward: 'WARD 03 // OPERATING BLOCK B',
-    ambientColor: '#121012',
-    accentColor: '#7a252b',
+    ambientColor: '#130f11',
+    accentColor: '#8f1d24',
     flickerRate: 0.18,
     dustCount: 38,
     brief: 'Abandoned operating lamps, oxidized instrument trays, and locked scrub doors.',
@@ -61,8 +62,8 @@ const LEVEL_BLUEPRINTS = [
     code: 'SECTOR-04',
     name: 'Morgue & Cold Storage',
     ward: 'SUB-LEVEL B2 // COLD STORAGE',
-    ambientColor: '#081016',
-    accentColor: '#2d5c6e',
+    ambientColor: '#091216',
+    accentColor: '#28525d',
     flickerRate: 0.22,
     dustCount: 44,
     brief: 'Freezer mist, failing backup generator, and numbered stainless drawers.',
@@ -72,8 +73,8 @@ const LEVEL_BLUEPRINTS = [
     code: 'SECTOR-05',
     name: 'Rooftop Helipad Exit',
     ward: 'ROOF ACCESS // ESCAPE ROUTE',
-    ambientColor: '#110d0e',
-    accentColor: '#9c7d3c',
+    ambientColor: '#110d0f',
+    accentColor: '#a6383e',
     flickerRate: 0.11,
     dustCount: 32,
     brief: 'Storm-lashed stairwell leading to the final chained perimeter exit.',
@@ -82,7 +83,6 @@ const LEVEL_BLUEPRINTS = [
 
 /**
  * Manages preloading of images, sprites, and audio from assets/.
- * Gracefully handles empty manifests so the foundation runs with zero console errors.
  */
 class AssetManager {
   constructor(paths) {
@@ -97,8 +97,7 @@ class AssetManager {
       const img = new Image();
       const folder = isSprite ? this.paths.sprites : this.paths.images;
       img.onload = () => {
-        const targetMap = isSprite ? this.sprites : this.images;
-        targetMap.set(key, img);
+        (isSprite ? this.sprites : this.images).set(key, img);
         resolve(img);
       };
       img.onerror = () => reject(new Error(`Failed to load asset: ${folder}${filename}`));
@@ -144,27 +143,12 @@ class InputManager {
       active: false,
     };
 
-    this._onKeyDown = this._handleKeyDown.bind(this);
-    this._onKeyUp = this._handleKeyUp.bind(this);
-    this._onPointerMove = this._handlePointerMove.bind(this);
-    this._onPointerLeave = this._handlePointerLeave.bind(this);
-
-    this.bindEvents();
-  }
-
-  bindEvents() {
-    window.addEventListener('keydown', this._onKeyDown);
-    window.addEventListener('keyup', this._onKeyUp);
-    this.canvas.addEventListener('pointermove', this._onPointerMove);
-    this.canvas.addEventListener('pointerleave', this._onPointerLeave);
-  }
-
-  _handleKeyDown(event) {
-    this.keys.add(event.code);
-  }
-
-  _handleKeyUp(event) {
-    this.keys.delete(event.code);
+    window.addEventListener('keydown', (e) => this.keys.add(e.code));
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('pointermove', (e) => this._handlePointerMove(e));
+    this.canvas.addEventListener('pointerleave', () => {
+      this.pointer.active = false;
+    });
   }
 
   _handlePointerMove(event) {
@@ -173,19 +157,19 @@ class InputManager {
 
     const scaleX = this.logicalWidth / rect.width;
     const scaleY = this.logicalHeight / rect.height;
+    const x = (event.clientX - rect.left) * scaleX;
+    const y = (event.clientY - rect.top) * scaleY;
 
-    this.pointer.x = Math.max(0, Math.min(this.logicalWidth, (event.clientX - rect.left) * scaleX));
-    this.pointer.y = Math.max(0, Math.min(this.logicalHeight, (event.clientY - rect.top) * scaleY));
-    this.pointer.active = true;
-  }
-
-  _handlePointerLeave() {
-    this.pointer.active = false;
+    if (x >= 0 && x <= this.logicalWidth && y >= 0 && y <= this.logicalHeight) {
+      this.pointer.x = x;
+      this.pointer.y = y;
+      this.pointer.active = true;
+    }
   }
 }
 
 /**
- * Manages level blueprints, active level state, and future level transitions.
+ * Manages level blueprints and active sector selection.
  */
 class LevelManager {
   constructor(blueprints) {
@@ -213,7 +197,7 @@ class LevelManager {
 }
 
 /**
- * Renders the dark abandoned hospital atmosphere, dust particles, and lighting mask.
+ * Renders the abandoned hospital corridor, emergency glow, fog particles, and flashlight mask.
  */
 class AtmosphereRenderer {
   constructor(width, height) {
@@ -222,9 +206,10 @@ class AtmosphereRenderer {
     this.elapsed = 0;
     this.flickerIntensity = 1;
     this.flashlightEnabled = true;
+    this.fogEnabled = true;
+    this.flickerEnabled = true;
     this.dustMotes = this._createDustMotes(48);
 
-    // Offscreen darkness buffer for clean subtractive flashlight lighting
     this.lightCanvas = document.createElement('canvas');
     this.lightCanvas.width = width;
     this.lightCanvas.height = height;
@@ -237,10 +222,10 @@ class AtmosphereRenderer {
       motes.push({
         x: Math.random() * this.width,
         y: Math.random() * this.height,
-        radius: 0.8 + Math.random() * 1.8,
+        radius: 0.9 + Math.random() * 1.9,
         vx: -8 + Math.random() * 16,
         vy: -10 - Math.random() * 14,
-        alpha: 0.12 + Math.random() * 0.28,
+        alpha: 0.14 + Math.random() * 0.28,
       });
     }
     return motes;
@@ -249,73 +234,80 @@ class AtmosphereRenderer {
   update(dt, level) {
     this.elapsed += dt;
 
-    // Subtle pseudo-random fluorescent light flicker
-    const pulse = Math.sin(this.elapsed * 3.1) * 0.5 + Math.sin(this.elapsed * 13.7) * 0.5;
-    if (Math.random() < level.flickerRate * dt * 10) {
-      this.flickerIntensity = 0.25 + Math.random() * 0.45;
+    if (!this.flickerEnabled) {
+      this.flickerIntensity = 0.85;
     } else {
-      this.flickerIntensity += (0.85 + pulse * 0.15 - this.flickerIntensity) * Math.min(1, dt * 8);
+      const pulse = Math.sin(this.elapsed * 3.1) * 0.5 + Math.sin(this.elapsed * 13.7) * 0.5;
+      if (Math.random() < level.flickerRate * dt * 10) {
+        this.flickerIntensity = 0.22 + Math.random() * 0.45;
+      } else {
+        this.flickerIntensity += (0.85 + pulse * 0.15 - this.flickerIntensity) * Math.min(1, dt * 8);
+      }
     }
 
-    for (const mote of this.dustMotes) {
-      mote.x += mote.vx * dt;
-      mote.y += mote.vy * dt;
+    if (this.fogEnabled) {
+      for (const mote of this.dustMotes) {
+        mote.x += mote.vx * dt;
+        mote.y += mote.vy * dt;
 
-      if (mote.y < -10) mote.y = this.height + 10;
-      if (mote.x < -10) mote.x = this.width + 10;
-      if (mote.x > this.width + 10) mote.x = -10;
+        if (mote.y < -10) mote.y = this.height + 10;
+        if (mote.x < -10) mote.x = this.width + 10;
+        if (mote.x > this.width + 10) mote.x = -10;
+      }
     }
   }
 
   render(ctx, level, pointer) {
-    // 1. Base Hospital Abyssal Background
+    // 1. Charcoal + Hospital Green Base
     const bgGrad = ctx.createRadialGradient(
       this.width * 0.5,
       this.height * 0.38,
       40,
       this.width * 0.5,
       this.height * 0.5,
-      this.width * 0.72
+      this.width * 0.74
     );
     bgGrad.addColorStop(0, level.ambientColor);
-    bgGrad.addColorStop(1, '#040608');
+    bgGrad.addColorStop(1, '#060809');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // 2. Subtle Hospital Corridor Tile Grid & Architectural Depth Lines
-    this._renderCorridorGrid(ctx, level);
+    // 2. Hospital Corridor Perspective & Door Silhouette
+    this._renderHospitalCorridor(ctx, level);
 
-    // 3. Overhead Flickering Fluorescent Pool
+    // 3. Subtle White Overhead Fluorescent Pool
     const overheadGrad = ctx.createRadialGradient(
       this.width * 0.5,
-      this.height * 0.14,
-      10,
+      this.height * 0.12,
+      12,
       this.width * 0.5,
-      this.height * 0.22,
-      420
+      this.height * 0.2,
+      440
     );
-    overheadGrad.addColorStop(0, `rgba(175, 208, 198, ${0.14 * this.flickerIntensity})`);
+    overheadGrad.addColorStop(0, `rgba(228, 235, 232, ${0.15 * this.flickerIntensity})`);
     overheadGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = overheadGrad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // 4. Drifting Dust Motes
-    const activeMotes = Math.min(this.dustMotes.length, level.dustCount);
-    for (let i = 0; i < activeMotes; i += 1) {
-      const mote = this.dustMotes[i];
-      ctx.fillStyle = `rgba(205, 218, 212, ${mote.alpha})`;
-      ctx.beginPath();
-      ctx.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
-      ctx.fill();
+    // 4. Drifting Dust / Ash Motes
+    if (this.fogEnabled) {
+      const activeMotes = Math.min(this.dustMotes.length, level.dustCount);
+      for (let i = 0; i < activeMotes; i += 1) {
+        const mote = this.dustMotes[i];
+        ctx.fillStyle = `rgba(228, 235, 232, ${mote.alpha})`;
+        ctx.beginPath();
+        ctx.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // 5. Dynamic Darkness & Flashlight Mask
     this._renderLightingMask(ctx, pointer);
   }
 
-  _renderCorridorGrid(ctx, level) {
+  _renderHospitalCorridor(ctx, level) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(130, 165, 158, 0.055)';
+    ctx.strokeStyle = 'rgba(75, 143, 126, 0.08)';
     ctx.lineWidth = 1;
 
     const tileSize = 64;
@@ -332,21 +324,47 @@ class AtmosphereRenderer {
       ctx.stroke();
     }
 
-    // Subtle corridor door frame silhouette in center-background
-    const doorW = 160;
-    const doorH = 290;
-    const doorX = (this.width - doorW) * 0.5;
-    const doorY = this.height * 0.5 - doorH * 0.54;
+    // Perspective corridor walls converging toward center ward door
+    const cx = this.width * 0.5;
+    const cy = this.height * 0.48;
+    const doorW = 168;
+    const doorH = 296;
+    const doorX = cx - doorW * 0.5;
+    const doorY = cy - doorH * 0.5;
 
-    ctx.fillStyle = 'rgba(4, 6, 8, 0.72)';
+    ctx.strokeStyle = 'rgba(228, 235, 232, 0.06)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(doorX - 110, doorY - 40);
+    ctx.moveTo(this.width, 0);
+    ctx.lineTo(doorX + doorW + 110, doorY - 40);
+    ctx.moveTo(0, this.height);
+    ctx.lineTo(doorX - 110, doorY + doorH + 40);
+    ctx.moveTo(this.width, this.height);
+    ctx.lineTo(doorX + doorW + 110, doorY + doorH + 40);
+    ctx.stroke();
+
+    // Ward double-door silhouette
+    ctx.fillStyle = 'rgba(5, 7, 8, 0.78)';
     ctx.fillRect(doorX, doorY, doorW, doorH);
     ctx.strokeStyle = level.accentColor;
-    ctx.globalAlpha = 0.28;
+    ctx.globalAlpha = 0.36;
     ctx.strokeRect(doorX, doorY, doorW, doorH);
 
-    // Small frosted ward door window
-    ctx.fillStyle = `rgba(140, 185, 175, ${0.06 * this.flickerIntensity})`;
-    ctx.fillRect(doorX + 44, doorY + 34, doorW - 88, 66);
+    // Door center seam & frosted glass panes
+    ctx.beginPath();
+    ctx.moveTo(cx, doorY);
+    ctx.lineTo(cx, doorY + doorH);
+    ctx.stroke();
+
+    ctx.fillStyle = `rgba(228, 235, 232, ${0.07 * this.flickerIntensity})`;
+    ctx.fillRect(doorX + 20, doorY + 34, 52, 74);
+    ctx.fillRect(cx + 12, doorY + 34, 52, 74);
+
+    // Emergency exit sign glow above door
+    const signAlpha = this.flickerEnabled ? 0.38 + 0.32 * Math.sin(this.elapsed * 2.4) : 0.55;
+    ctx.fillStyle = `rgba(255, 54, 66, ${signAlpha})`;
+    ctx.fillRect(cx - 26, doorY - 22, 52, 12);
     ctx.restore();
   }
 
@@ -354,23 +372,22 @@ class AtmosphereRenderer {
     const lCtx = this.lightCtx;
     lCtx.clearRect(0, 0, this.width, this.height);
 
-    // Darkness veil
     lCtx.globalCompositeOperation = 'source-over';
-    lCtx.fillStyle = 'rgba(3, 5, 7, 0.78)';
+    lCtx.fillStyle = 'rgba(5, 7, 8, 0.76)';
     lCtx.fillRect(0, 0, this.width, this.height);
 
     if (this.flashlightEnabled) {
-      const targetX = pointer.active ? pointer.x : this.width * 0.5 + Math.cos(this.elapsed * 0.6) * 140;
-      const targetY = pointer.active ? pointer.y : this.height * 0.5 + Math.sin(this.elapsed * 0.8) * 70;
+      const targetX = pointer.active ? pointer.x : this.width * 0.5 + Math.cos(this.elapsed * 0.6) * 160;
+      const targetY = pointer.active ? pointer.y : this.height * 0.48 + Math.sin(this.elapsed * 0.8) * 75;
 
       lCtx.globalCompositeOperation = 'destination-out';
-      const beam = lCtx.createRadialGradient(targetX, targetY, 18, targetX, targetY, 260);
+      const beam = lCtx.createRadialGradient(targetX, targetY, 20, targetX, targetY, 280);
       beam.addColorStop(0, 'rgba(0, 0, 0, 0.96)');
       beam.addColorStop(0.55, 'rgba(0, 0, 0, 0.48)');
       beam.addColorStop(1, 'rgba(0, 0, 0, 0)');
       lCtx.fillStyle = beam;
       lCtx.beginPath();
-      lCtx.arc(targetX, targetY, 260, 0, Math.PI * 2);
+      lCtx.arc(targetX, targetY, 280, 0, Math.PI * 2);
       lCtx.fill();
     }
 
@@ -379,84 +396,171 @@ class AtmosphereRenderer {
 }
 
 /**
- * Main Game Engine coordinating loop, state, UI bindings, and subsystems.
+ * Main Engine coordinating Menu Screens, Settings, Level Selection, and Render Loop.
  */
 class LockedWardEngine {
   constructor() {
+    this.container = document.getElementById('game-container');
     this.canvas = document.getElementById('game-canvas');
     this.ctx = this.canvas.getContext('2d');
 
     this.assets = new AssetManager(GAME_CONFIG.assetPaths);
-    this.input = new InputManager(
-      this.canvas,
-      GAME_CONFIG.logicalWidth,
-      GAME_CONFIG.logicalHeight
-    );
+    this.input = new InputManager(this.canvas, GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
     this.levels = new LevelManager(LEVEL_BLUEPRINTS);
-    this.atmosphere = new AtmosphereRenderer(
-      GAME_CONFIG.logicalWidth,
-      GAME_CONFIG.logicalHeight
-    );
+    this.atmosphere = new AtmosphereRenderer(GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
 
+    this.activeScreen = 'main-menu';
     this.lastFrameTime = 0;
     this.fpsAccumulator = 0;
     this.fpsFrames = 0;
-    this.overlayVisible = true;
+
+    this.settings = this._loadSettings();
+
+    this.screens = {
+      'main-menu': document.getElementById('screen-main-menu'),
+      'level-select': document.getElementById('screen-level-select'),
+      'how-to-play': document.getElementById('screen-how-to-play'),
+      settings: document.getElementById('screen-settings'),
+      credits: document.getElementById('screen-credits'),
+    };
 
     this._ui = {
-      overlay: document.getElementById('ui-overlay'),
-      hudBottom: document.getElementById('hud-bottom'),
       wardLabel: document.getElementById('hud-ward-label'),
       levelIndicator: document.getElementById('hud-level-indicator'),
       fpsCounter: document.getElementById('hud-fps-counter'),
-      sectorCode: document.getElementById('active-sector-code'),
-      levelTabs: document.getElementById('level-tabs'),
-      levelBrief: document.getElementById('level-brief'),
-      btnToggleHud: document.getElementById('btn-toggle-hud'),
-      btnToggleLight: document.getElementById('btn-toggle-light'),
-      btnShowMenu: document.getElementById('btn-show-menu'),
+      hudBottom: document.getElementById('hud-bottom'),
+      gameplaySectorBadge: document.getElementById('gameplay-sector-badge'),
+      levelGrid: document.getElementById('level-grid'),
+      selectedLevelSummary: document.getElementById('selected-level-summary'),
+      btnLaunchLevel: document.getElementById('btn-launch-level'),
+      btnReturnMenu: document.getElementById('btn-return-menu'),
+      scanlinesLayer: document.getElementById('scanlines-layer'),
+      settingVolume: document.getElementById('setting-volume'),
+      settingVolumeVal: document.getElementById('setting-volume-val'),
+      settingFog: document.getElementById('setting-fog'),
+      settingFlicker: document.getElementById('setting-flicker'),
+      settingScanlines: document.getElementById('setting-scanlines'),
     };
   }
 
   async init() {
     await this.assets.loadManifest();
-    this._buildLevelTabs();
-    this._bindUIEvents();
+    this._buildLevelGrid();
+    this._bindNavigation();
+    this._bindSettings();
+    this._applySettings();
     this._syncLevelUI();
+    this.showScreen('main-menu');
 
     this.lastFrameTime = performance.now();
     requestAnimationFrame((ts) => this._loop(ts));
   }
 
-  _buildLevelTabs() {
-    if (!this._ui.levelTabs) return;
-    this._ui.levelTabs.innerHTML = '';
+  _loadSettings() {
+    const defaults = { volume: 75, fog: true, flicker: true, scanlines: true };
+    try {
+      const raw = localStorage.getItem(GAME_CONFIG.storageKey);
+      return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
+    } catch {
+      return defaults;
+    }
+  }
 
-    this.levels.levels.forEach((level, index) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'level-tab';
-      btn.textContent = `LVL 0${level.id}`;
-      btn.title = level.name;
-      btn.addEventListener('click', () => {
-        this.levels.selectLevel(index);
-        this._syncLevelUI();
-      });
-      this._ui.levelTabs.appendChild(btn);
+  _saveSettings() {
+    try {
+      localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(this.settings));
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  _applySettings() {
+    this.atmosphere.fogEnabled = this.settings.fog;
+    this.atmosphere.flickerEnabled = this.settings.flicker;
+
+    this.container?.classList.toggle('no-fog', !this.settings.fog);
+    this.container?.classList.toggle('no-flicker', !this.settings.flicker);
+    this._ui.scanlinesLayer?.classList.toggle('is-disabled', !this.settings.scanlines);
+
+    if (this._ui.settingVolume) this._ui.settingVolume.value = String(this.settings.volume);
+    if (this._ui.settingVolumeVal) this._ui.settingVolumeVal.textContent = `${this.settings.volume}%`;
+    if (this._ui.settingFog) this._ui.settingFog.checked = this.settings.fog;
+    if (this._ui.settingFlicker) this._ui.settingFlicker.checked = this.settings.flicker;
+    if (this._ui.settingScanlines) this._ui.settingScanlines.checked = this.settings.scanlines;
+  }
+
+  _bindSettings() {
+    this._ui.settingVolume?.addEventListener('input', (e) => {
+      this.settings.volume = Number(e.target.value);
+      this._applySettings();
+      this._saveSettings();
+    });
+
+    this._ui.settingFog?.addEventListener('change', (e) => {
+      this.settings.fog = e.target.checked;
+      this._applySettings();
+      this._saveSettings();
+    });
+
+    this._ui.settingFlicker?.addEventListener('change', (e) => {
+      this.settings.flicker = e.target.checked;
+      this._applySettings();
+      this._saveSettings();
+    });
+
+    this._ui.settingScanlines?.addEventListener('change', (e) => {
+      this.settings.scanlines = e.target.checked;
+      this._applySettings();
+      this._saveSettings();
     });
   }
 
-  _bindUIEvents() {
-    this._ui.btnToggleHud?.addEventListener('click', () => this.setOverlayVisible(false));
-    this._ui.btnShowMenu?.addEventListener('click', () => this.setOverlayVisible(true));
-    this._ui.btnToggleLight?.addEventListener('click', () => this.toggleFlashlight());
+  _buildLevelGrid() {
+    if (!this._ui.levelGrid) return;
+    this._ui.levelGrid.innerHTML = '';
+
+    this.levels.levels.forEach((level, index) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'level-card';
+      card.innerHTML = `
+        <span class="level-card-code">${level.code}</span>
+        <span class="level-card-name">${level.name}</span>
+        <span class="level-card-brief">${level.brief}</span>
+      `;
+      card.addEventListener('click', () => {
+        this.levels.selectLevel(index);
+        this._syncLevelUI();
+      });
+      this._ui.levelGrid.appendChild(card);
+    });
+  }
+
+  _bindNavigation() {
+    document.querySelectorAll('[data-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.getAttribute('data-action');
+        if (action === 'play') {
+          this.showScreen('gameplay');
+        } else if (action === 'back') {
+          this.showScreen('main-menu');
+        } else if (this.screens[action]) {
+          this.showScreen(action);
+        }
+      });
+    });
+
+    this._ui.btnLaunchLevel?.addEventListener('click', () => this.showScreen('gameplay'));
+    this._ui.btnReturnMenu?.addEventListener('click', () => this.showScreen('main-menu'));
 
     window.addEventListener('keydown', (event) => {
       if (event.code === 'KeyF') {
-        this.toggleFlashlight();
+        this.atmosphere.flashlightEnabled = !this.atmosphere.flashlightEnabled;
       } else if (event.code === 'Escape') {
-        this.setOverlayVisible(!this.overlayVisible);
-      } else if (event.code.startsWith('Digit')) {
+        if (this.activeScreen !== 'main-menu') {
+          this.showScreen('main-menu');
+        }
+      } else if (this.activeScreen === 'gameplay' && event.code.startsWith('Digit')) {
         const num = Number(event.code.replace('Digit', ''));
         if (num >= 1 && num <= this.levels.getCount()) {
           this.levels.selectLevel(num - 1);
@@ -466,21 +570,29 @@ class LockedWardEngine {
     });
   }
 
-  setOverlayVisible(visible) {
-    this.overlayVisible = visible;
-    this._ui.overlay?.classList.toggle('is-hidden', !visible);
-    this._ui.hudBottom?.classList.toggle('is-hidden', visible);
-    if (!visible) {
-      this.canvas.focus();
-    }
-  }
+  showScreen(screenName) {
+    this.activeScreen = screenName;
 
-  toggleFlashlight() {
-    this.atmosphere.flashlightEnabled = !this.atmosphere.flashlightEnabled;
-    if (this._ui.btnToggleLight) {
-      this._ui.btnToggleLight.textContent = this.atmosphere.flashlightEnabled
-        ? 'FLASHLIGHT: ON'
-        : 'FLASHLIGHT: OFF';
+    Object.entries(this.screens).forEach(([key, el]) => {
+      if (!el) return;
+      const isTarget = key === screenName;
+      if (isTarget) {
+        el.hidden = false;
+        requestAnimationFrame(() => el.classList.add('is-active'));
+      } else {
+        el.classList.remove('is-active');
+        setTimeout(() => {
+          if (this.activeScreen !== key) {
+            el.hidden = true;
+          }
+        }, 280);
+      }
+    });
+
+    const inGameplay = screenName === 'gameplay';
+    this._ui.hudBottom?.classList.toggle('is-hidden', !inGameplay);
+    if (inGameplay) {
+      this.canvas.focus();
     }
   }
 
@@ -495,16 +607,16 @@ class LockedWardEngine {
     if (this._ui.levelIndicator) {
       this._ui.levelIndicator.textContent = `LEVEL ${current} / ${total}`;
     }
-    if (this._ui.sectorCode) {
-      this._ui.sectorCode.textContent = `${level.code} — ${level.name.toUpperCase()}`;
+    if (this._ui.selectedLevelSummary) {
+      this._ui.selectedLevelSummary.textContent = `${level.code}: ${level.name.toUpperCase()}`;
     }
-    if (this._ui.levelBrief) {
-      this._ui.levelBrief.textContent = level.brief;
+    if (this._ui.gameplaySectorBadge) {
+      this._ui.gameplaySectorBadge.textContent = `${level.code}: ${level.name.toUpperCase()}`;
     }
 
-    const tabs = this._ui.levelTabs?.querySelectorAll('.level-tab');
-    tabs?.forEach((tab, idx) => {
-      tab.classList.toggle('is-active', idx === this.levels.currentIndex);
+    const cards = this._ui.levelGrid?.querySelectorAll('.level-card');
+    cards?.forEach((card, idx) => {
+      card.classList.toggle('is-selected', idx === this.levels.currentIndex);
     });
   }
 
