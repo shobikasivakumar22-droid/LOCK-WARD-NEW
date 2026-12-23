@@ -12,6 +12,7 @@ const GAME_CONFIG = Object.freeze({
   logicalHeight: 720,
   maxDeltaSeconds: 0.05,
   storageKey: 'locked_ward_settings_v1',
+  progressKey: 'locked_ward_progress_v1',
   sessionInventoryKey: 'locked_ward_session_inventory_v1',
   assetPaths: Object.freeze({
     images: 'assets/images/',
@@ -738,15 +739,82 @@ const LEVEL_BLUEPRINTS = [
 ];
 
 /**
+ * Persists unlocked levels, completed levels, and best scores in localStorage.
+ */
+class ProgressManager {
+  constructor(storageKey) {
+    this.storageKey = storageKey;
+    this.data = this._load();
+  }
+
+  _load() {
+    const defaults = { unlockedLevel: 1, completedLevels: [], bestScores: {} };
+    try {
+      const raw = localStorage.getItem(this.storageKey);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedLevel: Math.max(1, Math.min(5, Number(parsed.unlockedLevel) || 1)),
+        completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+        bestScores: parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {},
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  _save() {
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(this.data));
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  isUnlocked(levelId) {
+    return levelId <= this.data.unlockedLevel;
+  }
+
+  isCompleted(levelId) {
+    return this.data.completedLevels.includes(levelId);
+  }
+
+  getBestScore(levelId) {
+    return this.data.bestScores[levelId] || 0;
+  }
+
+  recordLevelComplete(levelId, score) {
+    if (!this.data.completedLevels.includes(levelId)) {
+      this.data.completedLevels.push(levelId);
+    }
+    if (levelId + 1 > this.data.unlockedLevel && levelId < 5) {
+      this.data.unlockedLevel = levelId + 1;
+    }
+    if (score > (this.data.bestScores[levelId] || 0)) {
+      this.data.bestScores[levelId] = score;
+    }
+    this._save();
+  }
+
+  reset() {
+    this.data = { unlockedLevel: 1, completedLevels: [], bestScores: {} };
+    this._save();
+  }
+}
+
+/**
  * Procedural Web Audio API soundscape for hospital drones, power static, and UI cues.
  * Self-contained with zero external audio dependencies.
  */
 class SoundEngine {
   constructor() {
     this.ctx = null;
-    this.masterGain = null;
+    this.musicGain = null;
+    this.sfxGain = null;
     this.droneNodes = [];
-    this.volume = 0.75;
+    this.musicVolume = 0.7;
+    this.sfxVolume = 0.8;
+    this.muted = false;
     this.isDronePlaying = false;
   }
 
@@ -762,16 +830,38 @@ class SoundEngine {
     if (!AudioCtx) return false;
 
     this.ctx = new AudioCtx();
-    this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.volume;
-    this.masterGain.connect(this.ctx.destination);
+    this.musicGain = this.ctx.createGain();
+    this.sfxGain = this.ctx.createGain();
+    this.musicGain.gain.value = this.muted ? 0 : this.musicVolume;
+    this.sfxGain.gain.value = this.muted ? 0 : this.sfxVolume;
+    this.musicGain.connect(this.ctx.destination);
+    this.sfxGain.connect(this.ctx.destination);
     return true;
   }
 
-  setVolume(percent) {
-    this.volume = Math.max(0, Math.min(1, percent / 100));
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.08);
+  setMusicVolume(percent) {
+    this.musicVolume = Math.max(0, Math.min(1, percent / 100));
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setTargetAtTime(this.muted ? 0 : this.musicVolume, this.ctx.currentTime, 0.06);
+    }
+  }
+
+  setSfxVolume(percent) {
+    this.sfxVolume = Math.max(0, Math.min(1, percent / 100));
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setTargetAtTime(this.muted ? 0 : this.sfxVolume, this.ctx.currentTime, 0.06);
+    }
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    if (this.ctx) {
+      if (this.musicGain) {
+        this.musicGain.gain.setTargetAtTime(this.muted ? 0 : this.musicVolume, this.ctx.currentTime, 0.05);
+      }
+      if (this.sfxGain) {
+        this.sfxGain.gain.setTargetAtTime(this.muted ? 0 : this.sfxVolume, this.ctx.currentTime, 0.05);
+      }
     }
   }
 
@@ -788,9 +878,9 @@ class SoundEngine {
     droneGain.gain.exponentialRampToValueAtTime(0.18, now + 1.8);
 
     filter.connect(droneGain);
-    droneGain.connect(this.masterGain);
+    droneGain.connect(this.musicGain);
 
-    const freqs = [52, 78, 103.5];
+    const freqs = [52, 78, 103.5, 116.5];
     freqs.forEach((hz, idx) => {
       const osc = this.ctx.createOscillator();
       osc.type = idx === 0 ? 'sawtooth' : 'sine';
@@ -803,116 +893,77 @@ class SoundEngine {
     this.isDronePlaying = true;
   }
 
-  playBeatCue() {
+  _tone(type, startFreq, endFreq, duration, volume = 0.12, delay = 0) {
     if (!this._ensureContext()) return;
-    const now = this.ctx.currentTime;
-
+    const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(220, now);
-    osc.frequency.exponentialRampToValueAtTime(110, now + 0.65);
-
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
-
+    osc.type = type;
+    osc.frequency.setValueAtTime(startFreq, now);
+    if (endFreq !== startFreq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    }
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.sfxGain);
     osc.start(now);
-    osc.stop(now + 0.75);
+    osc.stop(now + duration + 0.03);
+  }
+
+  playFootstepCue() {
+    this._tone('triangle', 95, 48, 0.08, 0.06);
+  }
+
+  playDoorOpenCue() {
+    this._tone('sawtooth', 120, 210, 0.24, 0.1);
+  }
+
+  playDoorLockedCue() {
+    this._tone('square', 110, 82, 0.09, 0.08, 0);
+    this._tone('square', 95, 74, 0.09, 0.08, 0.11);
+  }
+
+  playItemCollectCue() {
+    this._tone('sine', 440, 440, 0.12, 0.1, 0);
+    this._tone('sine', 660, 660, 0.18, 0.1, 0.09);
+  }
+
+  playPuzzleCompleteCue() {
+    this._tone('triangle', 330, 330, 0.14, 0.1, 0);
+    this._tone('triangle', 440, 440, 0.14, 0.1, 0.09);
+    this._tone('triangle', 554.37, 554.37, 0.26, 0.11, 0.18);
+  }
+
+  playLevelCompleteCue() {
+    [261.63, 329.63, 392.0].forEach((freq, i) => {
+      this._tone('triangle', freq, freq, 0.25, 0.11, i * 0.11);
+    });
+  }
+
+  playBeatCue() {
+    this._tone('sine', 220, 110, 0.45, 0.07);
   }
 
   playConfirmCue() {
-    if (!this._ensureContext()) return;
-    const now = this.ctx.currentTime;
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.exponentialRampToValueAtTime(65, now + 0.35);
-
-    gain.gain.setValueAtTime(0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.4);
+    this._tone('triangle', 160, 80, 0.26, 0.12);
   }
 
   playWarningCue() {
-    if (!this._ensureContext()) return;
-    const now = this.ctx.currentTime;
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(190, now);
-    osc.frequency.setValueAtTime(135, now + 0.14);
-
-    gain.gain.setValueAtTime(0.11, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.36);
+    this._tone('sawtooth', 195, 130, 0.28, 0.11);
   }
 
   playPowerSurgeCue() {
-    if (!this._ensureContext()) return;
-    const now = this.ctx.currentTime;
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(85, now);
-    osc.frequency.exponentialRampToValueAtTime(340, now + 0.55);
-
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.68);
+    this._tone('triangle', 85, 340, 0.55, 0.14);
   }
 
   playBasementRumbleCue() {
-    if (!this._ensureContext()) return;
-    const now = this.ctx.currentTime;
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(58, now);
-    osc.frequency.exponentialRampToValueAtTime(38, now + 0.8);
-
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
-
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.88);
+    this._tone('sawtooth', 58, 38, 0.78, 0.13);
   }
 
   playVictoryCue() {
-    if (!this._ensureContext()) return;
-    const now = this.ctx.currentTime;
-    const notes = [261.63, 329.63, 392.0, 523.25];
-    notes.forEach((freq, idx) => {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.12);
-      gain.gain.setValueAtTime(0.12, now + idx * 0.12);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.55);
-      osc.connect(gain);
-      gain.connect(this.masterGain);
-      osc.start(now + idx * 0.12);
-      osc.stop(now + idx * 0.12 + 0.6);
+    [261.63, 329.63, 392.0, 523.25].forEach((freq, idx) => {
+      this._tone('triangle', freq, freq, 0.5, 0.12, idx * 0.12);
     });
   }
 }
@@ -1108,7 +1159,7 @@ class PuzzleSystem {
   }
 
   _complete(message) {
-    this.sound.playConfirmCue();
+    this.sound.playPuzzleCompleteCue();
     this._setFeedback(message, 'is-success');
     const cb = this.onSuccess;
     setTimeout(() => {
@@ -1841,7 +1892,7 @@ class InteractionSystem {
       case 'keycard':
         if (this.inventory.addItem(item.itemId)) {
           item.collected = true;
-          this.sound.playConfirmCue();
+          this.sound.playItemCollectCue();
           onItemCollected?.();
           onToast(`${item.label} acquired.`, 'success');
         }
@@ -1850,11 +1901,11 @@ class InteractionSystem {
       case 'locker':
         if (!item.searched && this.inventory.addItem('generator_fuse')) {
           item.searched = true;
-          this.sound.playConfirmCue();
+          this.sound.playItemCollectCue();
           onItemCollected?.();
           onToast('Found Generator Fuse inside Security Locker.', 'success');
         } else {
-          this.sound.playBeatCue();
+          this.sound.playDoorLockedCue();
           onToast('Security Locker is empty.');
         }
         break;
@@ -1862,7 +1913,7 @@ class InteractionSystem {
       case 'drawer':
         if (!item.searched && this.inventory.addItem('battery')) {
           item.searched = true;
-          this.sound.playConfirmCue();
+          this.sound.playItemCollectCue();
           onItemCollected?.();
           onToast('Found Battery inside Nightstand Drawer.', 'success');
         } else {
@@ -1873,7 +1924,7 @@ class InteractionSystem {
       case 'tray':
         if (!item.searched && this.inventory.addItem('medical_key')) {
           item.searched = true;
-          this.sound.playConfirmCue();
+          this.sound.playItemCollectCue();
           onItemCollected?.();
           onToast('Found Medical Storage Key on Crash Cart.', 'success');
         } else {
@@ -1884,7 +1935,7 @@ class InteractionSystem {
       case 'crate':
         if (!item.searched && this.inventory.addItem('electrical_cable')) {
           item.searched = true;
-          this.sound.playConfirmCue();
+          this.sound.playItemCollectCue();
           onItemCollected?.();
           onToast('Found Electrical Cable in Basement Crate.', 'success');
         } else {
@@ -1896,11 +1947,11 @@ class InteractionSystem {
         if (item.searched) {
           onToast('Medical cabinet is empty.');
         } else if (!this.inventory.hasItem('medical_key')) {
-          this.sound.playBeatCue();
+          this.sound.playDoorLockedCue();
           onToast('Locked. Find the Medical Storage Key.', 'warning');
         } else if (this.inventory.addItem('exit_key')) {
           item.searched = true;
-          this.sound.playConfirmCue();
+          this.sound.playItemCollectCue();
           onItemCollected?.();
           onToast('Unlocked Medical Cabinet — Found Emergency Exit Key!', 'success');
         }
@@ -2829,6 +2880,7 @@ class PlayerController {
     this.aimAngle = 0;
     this.state = 'idle'; // 'idle' | 'walk'
     this.animTime = 0;
+    this.stepTimer = 0;
     this.isBlockedByLocked = false;
     this.isHidden = false;
   }
@@ -3390,8 +3442,10 @@ class LockedWardEngine {
 
     this.assets = new AssetManager(GAME_CONFIG.assetPaths);
     this.sound = new SoundEngine();
+    this.progress = new ProgressManager(GAME_CONFIG.progressKey);
     this.input = new InputManager(this.canvas, GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
     this.levels = new LevelManager(LEVEL_BLUEPRINTS);
+    this.levels.selectLevel(Math.max(0, this.progress.data.unlockedLevel - 1));
     this.hospital = new HospitalEnvironment();
     this.inventory = new InventorySystem(ITEM_CATALOG, GAME_CONFIG.sessionInventoryKey);
     this.puzzles = new PuzzleSystem(this.sound);
@@ -3404,7 +3458,7 @@ class LockedWardEngine {
 
     this.activeScreen = 'main-menu';
     this.gameState = 'MENU'; // 'MENU' | 'INTRO' | 'PLAYING' | 'PAUSED' | 'LEVEL_COMPLETE' | 'WIN' | 'LOSE'
-    this.completedLevels = new Set();
+    this.completedLevels = new Set(this.progress.data.completedLevels);
     this.introTimers = [];
     this.toastTimer = null;
     this.objectiveTimer = null;
@@ -3511,8 +3565,16 @@ class LockedWardEngine {
       introPips: document.querySelectorAll('#intro-progress .progress-pip'),
       scanlinesLayer: document.getElementById('scanlines-layer'),
       transitionVeil: document.getElementById('screen-transition-veil'),
-      settingVolume: document.getElementById('setting-volume'),
-      settingVolumeVal: document.getElementById('setting-volume-val'),
+      settingMusicVol: document.getElementById('setting-music-vol'),
+      settingMusicVal: document.getElementById('setting-music-val'),
+      settingSfxVol: document.getElementById('setting-sfx-vol'),
+      settingSfxVal: document.getElementById('setting-sfx-val'),
+      settingMute: document.getElementById('setting-mute'),
+      btnToggleFullscreen: document.getElementById('btn-toggle-fullscreen'),
+      btnResetProgress: document.getElementById('btn-reset-progress'),
+      confirmResetModal: document.getElementById('confirm-reset-modal'),
+      btnConfirmReset: document.getElementById('btn-confirm-reset'),
+      btnCancelReset: document.getElementById('btn-cancel-reset'),
       settingFog: document.getElementById('setting-fog'),
       settingFlicker: document.getElementById('setting-flicker'),
       settingScanlines: document.getElementById('setting-scanlines'),
@@ -3533,7 +3595,7 @@ class LockedWardEngine {
   }
 
   _loadSettings() {
-    const defaults = { volume: 75, fog: true, flicker: true, scanlines: true };
+    const defaults = { musicVolume: 70, sfxVolume: 80, muted: false, fog: true, flicker: true, scanlines: true };
     try {
       const raw = localStorage.getItem(GAME_CONFIG.storageKey);
       return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
@@ -3553,24 +3615,64 @@ class LockedWardEngine {
   _applySettings() {
     this.atmosphere.fogEnabled = this.settings.fog;
     this.atmosphere.flickerEnabled = this.settings.flicker;
-    this.sound.setVolume(this.settings.volume);
+    this.sound.setMusicVolume(this.settings.musicVolume);
+    this.sound.setSfxVolume(this.settings.sfxVolume);
+    this.sound.setMuted(this.settings.muted);
 
     this.container?.classList.toggle('no-fog', !this.settings.fog);
     this.container?.classList.toggle('no-flicker', !this.settings.flicker);
     this._ui.scanlinesLayer?.classList.toggle('is-disabled', !this.settings.scanlines);
 
-    if (this._ui.settingVolume) this._ui.settingVolume.value = String(this.settings.volume);
-    if (this._ui.settingVolumeVal) this._ui.settingVolumeVal.textContent = `${this.settings.volume}%`;
+    if (this._ui.settingMusicVol) this._ui.settingMusicVol.value = String(this.settings.musicVolume);
+    if (this._ui.settingMusicVal) this._ui.settingMusicVal.textContent = `${this.settings.musicVolume}%`;
+    if (this._ui.settingSfxVol) this._ui.settingSfxVol.value = String(this.settings.sfxVolume);
+    if (this._ui.settingSfxVal) this._ui.settingSfxVal.textContent = `${this.settings.sfxVolume}%`;
+    if (this._ui.settingMute) this._ui.settingMute.checked = this.settings.muted;
     if (this._ui.settingFog) this._ui.settingFog.checked = this.settings.fog;
     if (this._ui.settingFlicker) this._ui.settingFlicker.checked = this.settings.flicker;
     if (this._ui.settingScanlines) this._ui.settingScanlines.checked = this.settings.scanlines;
   }
 
   _bindSettings() {
-    this._ui.settingVolume?.addEventListener('input', (e) => {
-      this.settings.volume = Number(e.target.value);
+    this._ui.settingMusicVol?.addEventListener('input', (e) => {
+      this.settings.musicVolume = Number(e.target.value);
       this._applySettings();
       this._saveSettings();
+    });
+
+    this._ui.settingSfxVol?.addEventListener('input', (e) => {
+      this.settings.sfxVolume = Number(e.target.value);
+      this._applySettings();
+      this._saveSettings();
+    });
+
+    this._ui.settingMute?.addEventListener('change', (e) => {
+      this.settings.muted = e.target.checked;
+      this._applySettings();
+      this._saveSettings();
+    });
+
+    this._ui.btnToggleFullscreen?.addEventListener('click', () => this._toggleFullscreen());
+    document.addEventListener('fullscreenchange', () => {
+      if (this._ui.btnToggleFullscreen) {
+        this._ui.btnToggleFullscreen.textContent = document.fullscreenElement
+          ? 'EXIT FULLSCREEN'
+          : 'ENTER FULLSCREEN';
+      }
+    });
+
+    this._ui.btnResetProgress?.addEventListener('click', () => this._openResetModal(true));
+    this._ui.btnCancelReset?.addEventListener('click', () => this._openResetModal(false));
+    this._ui.btnConfirmReset?.addEventListener('click', () => {
+      this.progress.reset();
+      this.completedLevels.clear();
+      this.inventory.collected.clear();
+      this.inventory._saveSession();
+      this.levels.selectLevel(0);
+      this._buildLevelGrid();
+      this._syncLevelUI();
+      this._openResetModal(false);
+      this.showToast('All saved progress has been reset.', 'success');
     });
 
     this._ui.settingFog?.addEventListener('change', (e) => {
@@ -3592,21 +3694,56 @@ class LockedWardEngine {
     });
   }
 
+  _toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    } catch {
+      // Ignore fullscreen errors
+    }
+  }
+
+  _openResetModal(open) {
+    const modal = this._ui.confirmResetModal;
+    if (!modal) return;
+    if (open) {
+      modal.hidden = false;
+      requestAnimationFrame(() => modal.classList.remove('is-hidden'));
+    } else {
+      modal.classList.add('is-hidden');
+      setTimeout(() => {
+        if (modal.classList.contains('is-hidden')) modal.hidden = true;
+      }, 240);
+    }
+  }
+
   _buildLevelGrid() {
     if (!this._ui.levelGrid) return;
     this._ui.levelGrid.innerHTML = '';
 
     this.levels.levels.forEach((level, index) => {
+      const unlocked = this.progress.isUnlocked(level.id);
+      const cleared = this.progress.isCompleted(level.id);
+      const best = this.progress.getBestScore(level.id);
+
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'level-card';
-      const clearedTag = this.completedLevels?.has(level.id) ? ' ✓ CLEARED' : '';
+      if (!unlocked) card.classList.add('is-locked');
+      card.disabled = !unlocked;
+
+      const statusTag = cleared ? ' ✓ CLEARED' : unlocked ? '' : ' 🔒 LOCKED';
       card.innerHTML = `
-        <span class="level-card-code">${level.code}${clearedTag}</span>
+        <span class="level-card-code">${level.code}${statusTag}</span>
         <span class="level-card-name">${level.name}</span>
         <span class="level-card-brief">${level.brief}</span>
+        <span class="level-card-meta">BEST: ${String(best).padStart(4, '0')}</span>
       `;
       card.addEventListener('click', () => {
+        if (!unlocked) return;
         this.levels.selectLevel(index);
         this._syncLevelUI();
       });
@@ -3710,7 +3847,7 @@ class LockedWardEngine {
         }
       } else if (this.activeScreen === 'gameplay' && event.code.startsWith('Digit')) {
         const num = Number(event.code.replace('Digit', ''));
-        if (num >= 1 && num <= this.levels.getCount()) {
+        if (num >= 1 && num <= this.levels.getCount() && this.progress.isUnlocked(num)) {
           const level = this.levels.selectLevel(num - 1);
           this.player.setPosition(level.spawn.x, level.spawn.y);
           this.interaction.loadLevel(level);
@@ -3855,11 +3992,13 @@ class LockedWardEngine {
     this.isLevelCompleteOpen = true;
     this.gameState = 'LEVEL_COMPLETE';
     const level = this.levels.getCurrentLevel();
+    this.addScore(500);
+    this.sound.playLevelCompleteCue();
     this.completedLevels.add(level.id);
+    this.progress.recordLevelComplete(level.id, this.score);
     this._buildLevelGrid();
     const mins = String(Math.floor(this.runTimeSeconds / 60)).padStart(2, '0');
     const secs = String(Math.floor(this.runTimeSeconds % 60)).padStart(2, '0');
-    this.addScore(500);
 
     if (this._ui.lcEyebrow) this._ui.lcEyebrow.textContent = `${level.code} CLEARED // POWER RESTORED`;
     if (this._ui.lcTitle) this._ui.lcTitle.textContent = `${level.name.toUpperCase()} COMPLETE`;
@@ -3893,9 +4032,11 @@ class LockedWardEngine {
     if (!this._ui.gameCompletedModal) return;
     this.isGameCompletedOpen = true;
     this.gameState = 'WIN';
-    this.completedLevels.add(this.levels.getCurrentLevel().id);
-    this._buildLevelGrid();
+    const level = this.levels.getCurrentLevel();
     this.addScore(1000);
+    this.completedLevels.add(level.id);
+    this.progress.recordLevelComplete(level.id, this.score);
+    this._buildLevelGrid();
     const finalScore = this.totalScore + this.score;
     const finalTime = this.totalTimeSeconds + this.runTimeSeconds;
     const mins = String(Math.floor(finalTime / 60)).padStart(2, '0');
@@ -4283,6 +4424,15 @@ class LockedWardEngine {
           width: GAME_CONFIG.logicalWidth,
           height: GAME_CONFIG.logicalHeight,
         });
+        if (this.player.state === 'walk') {
+          this.player.stepTimer -= dt;
+          if (this.player.stepTimer <= 0) {
+            this.sound.playFootstepCue();
+            this.player.stepTimer = this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight') ? 0.24 : 0.34;
+          }
+        } else {
+          this.player.stepTimer = 0.05;
+        }
         if (!this.hasMovedInLevel1 && Math.hypot(this.player.x - currentLevel.spawn.x, this.player.y - currentLevel.spawn.y) > 40) {
           this.hasMovedInLevel1 = true;
         }

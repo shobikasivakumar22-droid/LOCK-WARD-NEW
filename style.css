@@ -1825,6 +1825,44 @@ body {
   transform: translateY(-2px);
 }
 
+.level-card.is-locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.level-card.is-locked:hover {
+  border-color: var(--border-hospital);
+  transform: none;
+}
+
+.level-card-meta {
+  display: block;
+  margin-top: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: #6bd4b6;
+}
+
+.btn-danger-outline {
+  appearance: none;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  padding: 0.48rem 0.9rem;
+  background: rgba(110, 14, 20, 0.28);
+  border: 1px solid var(--border-red);
+  border-radius: 3px;
+  color: #f3b5b9;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-danger-outline:hover {
+  background: rgba(184, 29, 38, 0.68);
+  border-color: var(--emergency-red-glow);
+  color: var(--white-subtle);
+}
+
 .level-card.is-selected {
   background: rgba(110, 14, 20, 0.24);
   border-color: var(--emergency-red-glow);

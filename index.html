@@ -218,16 +218,43 @@
           </div>
 
           <div class="settings-list">
-            <label class="setting-row" for="setting-volume">
+            <label class="setting-row" for="setting-music-vol">
               <span class="setting-info">
-                <strong>MASTER AUDIO VOLUME</strong>
-                <small>Controls ambient hospital drones and SFX</small>
+                <strong>MUSIC VOLUME</strong>
+                <small>Atmospheric hospital background drone</small>
               </span>
               <span class="setting-control">
-                <input id="setting-volume" type="range" min="0" max="100" value="75" />
-                <span id="setting-volume-val" class="setting-value">75%</span>
+                <input id="setting-music-vol" type="range" min="0" max="100" value="70" />
+                <span id="setting-music-val" class="setting-value">70%</span>
               </span>
             </label>
+
+            <label class="setting-row" for="setting-sfx-vol">
+              <span class="setting-info">
+                <strong>SOUND EFFECTS VOLUME</strong>
+                <small>Footsteps, doors, puzzles, alerts, and pickups</small>
+              </span>
+              <span class="setting-control">
+                <input id="setting-sfx-vol" type="range" min="0" max="100" value="80" />
+                <span id="setting-sfx-val" class="setting-value">80%</span>
+              </span>
+            </label>
+
+            <label class="setting-row" for="setting-mute">
+              <span class="setting-info">
+                <strong>MUTE ALL AUDIO</strong>
+                <small>Silence both music and sound effects</small>
+              </span>
+              <input id="setting-mute" class="toggle-switch" type="checkbox" />
+            </label>
+
+            <div class="setting-row">
+              <span class="setting-info">
+                <strong>DISPLAY MODE</strong>
+                <small>Toggle immersive fullscreen viewport</small>
+              </span>
+              <button type="button" id="btn-toggle-fullscreen" class="btn-back">ENTER FULLSCREEN</button>
+            </div>
 
             <label class="setting-row" for="setting-fog">
               <span class="setting-info">
@@ -252,6 +279,21 @@
               </span>
               <input id="setting-scanlines" class="toggle-switch" type="checkbox" checked />
             </label>
+
+            <div class="setting-row setting-controls-box">
+              <span class="setting-info">
+                <strong>KEYBOARD CONTROLS</strong>
+                <small>WASD/Arrows: Move &bull; Shift: Sprint &bull; E: Interact &bull; H: Hide &bull; I: Inventory &bull; F: Flashlight &bull; P: Pause</small>
+              </span>
+            </div>
+
+            <div class="setting-row">
+              <span class="setting-info">
+                <strong>SAVED PROGRESS</strong>
+                <small>Clear unlocked levels, best scores, and session items</small>
+              </span>
+              <button type="button" id="btn-reset-progress" class="btn-danger-outline">RESET PROGRESS</button>
+            </div>
           </div>
         </div>
       </section>
@@ -410,6 +452,19 @@
             <button type="button" id="btn-retry-level" class="btn-action">RETRY LEVEL</button>
             <button type="button" id="btn-go-restart" class="btn-back">RESTART CAMPAIGN</button>
             <button type="button" id="btn-go-menu" class="btn-back">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reset Progress Confirmation Modal -->
+      <div id="confirm-reset-modal" class="pause-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="reset-title" hidden>
+        <div class="pause-card">
+          <p class="panel-eyebrow">DATA WIPE CONFIRMATION</p>
+          <h3 id="reset-title" class="panel-title">RESET ALL PROGRESS?</h3>
+          <p class="gc-subtitle">This will erase unlocked levels, best scores, and saved items.</p>
+          <div class="pause-actions">
+            <button type="button" id="btn-confirm-reset" class="btn-action">CONFIRM RESET</button>
+            <button type="button" id="btn-cancel-reset" class="btn-back">CANCEL</button>
           </div>
         </div>
       </div>
