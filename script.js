@@ -707,21 +707,28 @@ const LEVEL_BLUEPRINTS = [
   {
     id: 5,
     code: 'SECTOR-05',
-    name: 'Final Perimeter Exit',
-    ward: 'EXIT CORRIDOR // ESCAPE ROUTE',
-    ambientColor: '#110d0f',
-    accentColor: '#a6383e',
-    flickerRate: 0.11,
-    dustCount: 32,
-    brief: 'Final sprint through the dark hospital to the chained perimeter exit.',
-    spawn: { x: 136, y: 360 },
-    lockedDoors: ['door-exit'],
+    name: 'Final Escape',
+    ward: 'FINAL SECTOR // ESCAPE SEQUENCE',
+    ambientColor: '#120b0d',
+    accentColor: '#c9242d',
+    flickerRate: 0.24,
+    dustCount: 36,
+    brief: 'Reach the Security Control Room, activate the electrical system, solve the final puzzle, and escape.',
+    spawn: { x: 136, y: 200 },
+    lockedDoors: ['door-security', 'door-operating', 'door-exit'],
+    hazards: [
+      { id: 'haz-5a', x: 280, y: 360, x1: 280, y1: 360, x2: 740, y2: 360, speed: 170, radius: 16, timed: true, cycle: 2.8, activeFor: 1.7, label: 'Main Corridor Arc' },
+      { id: 'haz-5b', x: 455, y: 340, x1: 455, y1: 340, x2: 455, y2: 470, speed: 130, radius: 15, timed: true, cycle: 2.6, activeFor: 1.6, label: 'Security Approach Arc' },
+      { id: 'haz-5c', x: 880, y: 360, x1: 880, y1: 360, x2: 1180, y2: 360, speed: 185, radius: 16, timed: false, label: 'Exit Gauntlet Arc' },
+      { id: 'haz-5d', x: 1150, y: 440, x1: 1150, y1: 440, x2: 1150, y2: 610, speed: 145, radius: 15, timed: true, cycle: 2.7, activeFor: 1.6, label: 'Perimeter Laser Sweep' },
+    ],
     enemyConfig: {
-      patrolSpeed: 162,
-      chaseSpeed: 188,
-      detectRange: 222,
+      patrolSpeed: 165,
+      chaseSpeed: 192,
+      detectRange: 225,
       waypoints: [
-        { x: 260, y: 360 },
+        { x: 240, y: 360 },
+        { x: 640, y: 360 },
         { x: 1140, y: 360 },
         { x: 1140, y: 540 },
         { x: 1140, y: 360 },
@@ -889,6 +896,24 @@ class SoundEngine {
     gain.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 0.88);
+  }
+
+  playVictoryCue() {
+    if (!this._ensureContext()) return;
+    const now = this.ctx.currentTime;
+    const notes = [261.63, 329.63, 392.0, 523.25];
+    notes.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+      gain.gain.setValueAtTime(0.12, now + idx * 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.55);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now + idx * 0.12);
+      osc.stop(now + idx * 0.12 + 0.6);
+    });
   }
 }
 
@@ -1544,6 +1569,22 @@ class InteractionSystem {
       return 'Power restored! Unlock the Final Hospital Section (Perimeter Exit)';
     }
 
+    if (levelId === 5) {
+      if (!this.inventory.hasItem('security_card')) {
+        return 'Collect the Security Access Card at Reception to enter Security Control';
+      }
+      if (!this.state.unlockedDoors.has('door-security')) {
+        return 'Reach & unlock the Hospital Security Control Room';
+      }
+      if (!this.state.powerRestored) {
+        return 'Activate the Restored Electrical System at the Main Corridor Switch';
+      }
+      if (!this.state.puzzleSolved) {
+        return 'Unlock Emergency Exit Controls & solve the Final Security Puzzle';
+      }
+      return 'Navigate the final hazards & reach the Hospital Main Exit to escape!';
+    }
+
     const pct = this.getPowerPercentage();
     if (!this.state.fuseInstalled || !this.state.cableRepaired || !this.state.batteryConnected) {
       return `Restore Electricity (${pct}%) — Install Fuse, Repair Cable & Connect Battery in Generator Room`;
@@ -1866,6 +1907,37 @@ class InteractionSystem {
         break;
 
       case 'switch':
+        if (levelId === 5) {
+          if (this.state.powerRestored) {
+            this.state.lightsOn = !this.state.lightsOn;
+            this.sound.playConfirmCue();
+            onToast(this.state.lightsOn ? 'Hospital grid lights ON.' : 'Lights dimmed.');
+            onStateChanged?.();
+          } else {
+            this.puzzles.open(
+              {
+                type: 'circuit',
+                levelId,
+                tag: 'RESTORED ELECTRICAL SYSTEM',
+                title: 'FINAL GRID ACTIVATION',
+                instructions: 'Complete the 4x4 circuit path to activate the hospital electrical system.',
+              },
+              () => {
+                this.state.fuseInstalled = true;
+                this.state.cableRepaired = true;
+                this.state.batteryConnected = true;
+                this.state.generatorOnline = true;
+                this.state.powerRestored = true;
+                this.state.lightsOn = true;
+                this.sound.playPowerSurgeCue();
+                onToast('Electrical system active! Solve the Final Security Puzzle in Security Room.', 'success');
+                onStateChanged?.();
+              }
+            );
+          }
+          break;
+        }
+
         if (levelId === 3) {
           if (this.state.generatorOnline) {
             this.state.lightsOn = !this.state.lightsOn;
@@ -2090,6 +2162,34 @@ class InteractionSystem {
         break;
 
       case 'puzzle':
+        if (levelId === 5) {
+          if (!this.state.powerRestored) {
+            this.sound.playBeatCue();
+            onToast('Power supply unavailable. Activate the Electrical System first.', 'warning');
+          } else if (this.state.puzzleSolved) {
+            onToast('Emergency Exit controls already unlocked.', 'success');
+          } else {
+            this.puzzles.open(
+              {
+                type: 'password',
+                levelId,
+                tag: 'FINAL SECURITY PUZZLE',
+                title: 'EMERGENCY EXIT CONTROLS',
+                instructions: 'Enter the final facility override passcode to unlock the Main Exit.',
+              },
+              () => {
+                this.state.puzzleSolved = true;
+                this.inventory.addItem('exit_key');
+                onItemCollected?.();
+                this.sound.playPowerSurgeCue();
+                onToast('Emergency Exit controls unlocked! Reach the Main Exit to escape!', 'success');
+                onStateChanged?.();
+              }
+            );
+          }
+          break;
+        }
+
         if (levelId === 2) {
           if (!this.state.generatorOnline) {
             this.sound.playBeatCue();
@@ -2209,6 +2309,30 @@ class InteractionSystem {
             this.sound.playConfirmCue();
             onToast('Next section unlocked! Level 1 Complete!', 'success');
             onStateChanged?.('level_complete');
+          }
+        } else if (levelId === 5 && item.id === 'door-exit') {
+          if (!this.state.powerRestored) {
+            this.sound.playBeatCue();
+            onToast('Main Exit sealed — activate the Electrical System first.', 'warning');
+          } else if (!this.state.puzzleSolved) {
+            this.sound.playBeatCue();
+            onToast('Main Exit locked — solve the Final Security Puzzle in Security Room.', 'warning');
+          } else {
+            this.puzzles.open(
+              {
+                type: 'key_tumbler',
+                levelId,
+                tag: 'FINAL ESCAPE LOCK',
+                title: 'HOSPITAL MAIN EXIT',
+                instructions: 'Engage all 6 lock pins in ascending order to escape the Locked Ward!',
+              },
+              () => {
+                this.state.unlockedDoors.add(item.id);
+                this.sound.playVictoryCue();
+                onToast('MAIN EXIT UNLOCKED — ESCAPING HOSPITAL!', 'success');
+                onStateChanged?.('game_completed');
+              }
+            );
           }
         } else if (levelId === 4 && item.id === 'door-exit') {
           if (!this.state.powerRestored) {
@@ -3287,10 +3411,13 @@ class LockedWardEngine {
     this.isInventoryOpen = false;
     this.isPaused = false;
     this.isLevelCompleteOpen = false;
+    this.isGameCompletedOpen = false;
     this.hasMovedInLevel1 = false;
     this.playerHealth = 100;
     this.runTimeSeconds = 0;
+    this.totalTimeSeconds = 0;
     this.score = 0;
+    this.totalScore = 0;
     this.lastFrameTime = 0;
     this.fpsAccumulator = 0;
     this.fpsFrames = 0;
@@ -3334,6 +3461,11 @@ class LockedWardEngine {
       lcPower: document.getElementById('lc-power'),
       btnNextLevel: document.getElementById('btn-next-level'),
       btnLcMenu: document.getElementById('btn-lc-menu'),
+      gameCompletedModal: document.getElementById('game-completed-modal'),
+      gcTime: document.getElementById('gc-time'),
+      gcScore: document.getElementById('gc-score'),
+      btnRestartGame: document.getElementById('btn-restart-game'),
+      btnGcMenu: document.getElementById('btn-gc-menu'),
       objectiveNotify: document.getElementById('objective-notify'),
       objectiveNotifyText: document.getElementById('objective-notify-text'),
       gameplayObjective: document.getElementById('gameplay-objective'),
@@ -3502,6 +3634,11 @@ class LockedWardEngine {
       this.closeLevelComplete();
       this.showScreen('main-menu');
     });
+    this._ui.btnRestartGame?.addEventListener('click', () => this.restartFullGame());
+    this._ui.btnGcMenu?.addEventListener('click', () => {
+      this.closeGameCompleted();
+      this.showScreen('main-menu');
+    });
 
     window.addEventListener('keydown', (event) => {
       if (event.code === 'KeyE' && this.activeScreen === 'gameplay' && !event.repeat) {
@@ -3520,6 +3657,8 @@ class LockedWardEngine {
               this._syncInventoryHUD();
               if (reason === 'level_complete') {
                 this.showLevelComplete();
+              } else if (reason === 'game_completed') {
+                this.showGameCompleted();
               }
             }
           );
@@ -3717,9 +3856,47 @@ class LockedWardEngine {
   }
 
   advanceToNextLevel() {
+    this.totalScore += this.score;
+    this.totalTimeSeconds += this.runTimeSeconds;
     this.closeLevelComplete();
     const nextIdx = (this.levels.currentIndex + 1) % this.levels.getCount();
     this.levels.selectLevel(nextIdx);
+    this.launchGameplay();
+  }
+
+  showGameCompleted() {
+    if (!this._ui.gameCompletedModal) return;
+    this.isGameCompletedOpen = true;
+    this.addScore(1000);
+    const finalScore = this.totalScore + this.score;
+    const finalTime = this.totalTimeSeconds + this.runTimeSeconds;
+    const mins = String(Math.floor(finalTime / 60)).padStart(2, '0');
+    const secs = String(Math.floor(finalTime % 60)).padStart(2, '0');
+
+    if (this._ui.gcTime) this._ui.gcTime.textContent = `${mins}:${secs}`;
+    if (this._ui.gcScore) this._ui.gcScore.textContent = String(finalScore).padStart(4, '0');
+
+    this._flashTransition();
+    this._ui.gameCompletedModal.hidden = false;
+    requestAnimationFrame(() => this._ui.gameCompletedModal.classList.remove('is-hidden'));
+  }
+
+  closeGameCompleted() {
+    if (!this._ui.gameCompletedModal) return;
+    this.isGameCompletedOpen = false;
+    this._ui.gameCompletedModal.classList.add('is-hidden');
+    setTimeout(() => {
+      if (!this.isGameCompletedOpen) this._ui.gameCompletedModal.hidden = true;
+    }, 280);
+  }
+
+  restartFullGame() {
+    this.closeGameCompleted();
+    this.inventory.collected.clear();
+    this.inventory._saveSession();
+    this.totalScore = 0;
+    this.totalTimeSeconds = 0;
+    this.levels.selectLevel(0);
     this.launchGameplay();
   }
 
@@ -3950,6 +4127,7 @@ class LockedWardEngine {
     if (!inGameplay) {
       this.togglePause(false);
       this.closeLevelComplete();
+      this.closeGameCompleted();
       this._ui.tutorialGuide?.classList.add('is-hidden');
     }
   }
@@ -4006,7 +4184,12 @@ class LockedWardEngine {
     if (isGameplay) {
       const colliders = this.hospital.getColliders(currentLevel, this.interaction.state.unlockedDoors);
       const modalOpen =
-        this.isDocumentOpen || this.isInventoryOpen || this.puzzles.isOpen || this.isPaused || this.isLevelCompleteOpen;
+        this.isDocumentOpen ||
+        this.isInventoryOpen ||
+        this.puzzles.isOpen ||
+        this.isPaused ||
+        this.isLevelCompleteOpen ||
+        this.isGameCompletedOpen;
       if (!modalOpen) {
         this.runTimeSeconds += dt;
         if (this._ui.hudTimer) {

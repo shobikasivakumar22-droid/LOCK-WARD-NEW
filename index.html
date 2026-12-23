@@ -345,6 +345,44 @@
         </div>
       </div>
 
+      <!-- Final Victory / GAME COMPLETED Screen -->
+      <div id="game-completed-modal" class="game-completed-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="gc-title" hidden>
+        <div class="game-completed-card">
+          <div class="victory-emblem" aria-hidden="true">&#10003;</div>
+          <p class="panel-eyebrow">ST. JUDE PSYCHIATRIC ANNEX // ESCAPE SUCCESSFUL</p>
+          <h2 id="gc-title" class="gc-title">GAME COMPLETED</h2>
+          <p class="gc-subtitle">You restored the hospital grid and escaped the Locked Ward alive.</p>
+
+          <div class="lc-stats">
+            <div class="lc-stat">
+              <span class="lc-stat-label">TOTAL TIME</span>
+              <span id="gc-time" class="lc-stat-value">00:00</span>
+            </div>
+            <div class="lc-stat">
+              <span class="lc-stat-label">TOTAL SCORE</span>
+              <span id="gc-score" class="lc-stat-value">0000</span>
+            </div>
+            <div class="lc-stat">
+              <span class="lc-stat-label">SECTORS</span>
+              <span class="lc-stat-value">5 / 5</span>
+            </div>
+          </div>
+
+          <div class="gc-levels-badge">
+            <span>&#10003; L1 EMERGENCY</span>
+            <span>&#10003; L2 ISOLATION</span>
+            <span>&#10003; L3 SURGICAL</span>
+            <span>&#10003; L4 BASEMENT</span>
+            <span>&#10003; L5 FINAL ESCAPE</span>
+          </div>
+
+          <div class="pause-actions">
+            <button type="button" id="btn-restart-game" class="btn-action">RESTART GAME</button>
+            <button type="button" id="btn-gc-menu" class="btn-back">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Pause Overlay Modal -->
       <div id="pause-modal" class="pause-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
         <div class="pause-card">
