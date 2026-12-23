@@ -87,6 +87,55 @@
       </section>
 
       <!-- ================================================================
+           SCREEN 1B: CINEMATIC INTRODUCTION & STORYLINE
+           ================================================================ -->
+      <section id="screen-intro" class="menu-screen intro-screen" aria-label="Story Introduction" hidden>
+        <div class="cinematic-bar cinematic-bar-top" aria-hidden="true"></div>
+        <div class="cinematic-bar cinematic-bar-bottom" aria-hidden="true"></div>
+
+        <!-- Abandoned Hospital Visual Silhouette Layer -->
+        <div class="intro-hospital-visual" aria-hidden="true">
+          <div class="corridor-arch"></div>
+          <div class="breaker-spark"></div>
+        </div>
+
+        <div class="intro-container">
+          <div class="intro-topbar">
+            <span class="intro-timestamp">REC // 02:14 AM &mdash; POWER GRID OFFLINE</span>
+            <button type="button" id="btn-skip-intro" class="btn-skip">SKIP INTRO &raquo;</button>
+          </div>
+
+          <div id="intro-story-stage" class="intro-story-stage" aria-live="polite">
+            <p class="story-line" data-beat="0">
+              <span class="story-lead">02:14 AM &mdash; ST. JUDE PSYCHIATRIC ANNEX.</span>
+              Moments ago, the hospital's entire electrical grid collapsed without warning, plunging every ward into suffocating darkness.
+            </p>
+            <p class="story-line" data-beat="1">
+              Emergency fail-safes have sealed the perimeter. Whatever occurred inside these abandoned corridors was scrubbed from the official logs&mdash;leaving only locked wards and distant static.
+            </p>
+            <p class="story-line" data-beat="2">
+              To survive, you must explore each darkened section, recover keycards and critical equipment, and restore power to the auxiliary breakers.
+            </p>
+            <p class="story-line" data-beat="3">
+              Every unlocked door brings you closer to the final escape route&hellip; and deeper into whatever still lingers in the dark.
+            </p>
+          </div>
+
+          <div class="intro-footer">
+            <div id="intro-progress" class="intro-progress" aria-hidden="true">
+              <span class="progress-pip is-active"></span>
+              <span class="progress-pip"></span>
+              <span class="progress-pip"></span>
+              <span class="progress-pip"></span>
+            </div>
+            <button type="button" id="btn-start-mission" class="btn-action btn-start-mission">
+              START MISSION &rarr;
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
            SCREEN 2: LEVEL SELECT (5 SCALABLE LEVELS)
            ================================================================ -->
       <section id="screen-level-select" class="menu-screen" aria-label="Level Select" hidden>
@@ -236,6 +285,11 @@
       <!-- ================================================================
            IN-GAME / CANVAS PREVIEW HUD
            ================================================================ -->
+      <div id="gameplay-objective" class="gameplay-objective is-hidden" aria-live="polite">
+        <span class="objective-tag">CURRENT OBJECTIVE</span>
+        <span id="gameplay-objective-text">Explore the Admission Wing &bull; Locate auxiliary power &amp; unlock the sector door</span>
+      </div>
+
       <footer id="hud-bottom" class="hud-bottom is-hidden">
         <span id="gameplay-sector-badge" class="sector-pill">SECTOR-01: ADMISSION WING</span>
         <span class="hud-divider" aria-hidden="true">&bull;</span>

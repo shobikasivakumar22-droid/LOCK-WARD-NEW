@@ -82,6 +82,111 @@ const LEVEL_BLUEPRINTS = [
 ];
 
 /**
+ * Procedural Web Audio API soundscape for hospital drones, power static, and UI cues.
+ * Self-contained with zero external audio dependencies.
+ */
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.droneNodes = [];
+    this.volume = 0.75;
+    this.isDronePlaying = false;
+  }
+
+  _ensureContext() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return true;
+    }
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return false;
+
+    this.ctx = new AudioCtx();
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = this.volume;
+    this.masterGain.connect(this.ctx.destination);
+    return true;
+  }
+
+  setVolume(percent) {
+    this.volume = Math.max(0, Math.min(1, percent / 100));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.08);
+    }
+  }
+
+  startAmbience() {
+    if (!this._ensureContext() || this.isDronePlaying) return;
+    const now = this.ctx.currentTime;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 180;
+
+    const droneGain = this.ctx.createGain();
+    droneGain.gain.setValueAtTime(0.001, now);
+    droneGain.gain.exponentialRampToValueAtTime(0.18, now + 1.8);
+
+    filter.connect(droneGain);
+    droneGain.connect(this.masterGain);
+
+    const freqs = [52, 78, 103.5];
+    freqs.forEach((hz, idx) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = idx === 0 ? 'sawtooth' : 'sine';
+      osc.frequency.value = hz;
+      osc.connect(filter);
+      osc.start(now);
+      this.droneNodes.push(osc);
+    });
+
+    this.isDronePlaying = true;
+  }
+
+  playBeatCue() {
+    if (!this._ensureContext()) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.65);
+
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.75);
+  }
+
+  playConfirmCue() {
+    if (!this._ensureContext()) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(65, now + 0.35);
+
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+}
+
+/**
  * Manages preloading of images, sprites, and audio from assets/.
  */
 class AssetManager {
@@ -405,11 +510,13 @@ class LockedWardEngine {
     this.ctx = this.canvas.getContext('2d');
 
     this.assets = new AssetManager(GAME_CONFIG.assetPaths);
+    this.sound = new SoundEngine();
     this.input = new InputManager(this.canvas, GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
     this.levels = new LevelManager(LEVEL_BLUEPRINTS);
     this.atmosphere = new AtmosphereRenderer(GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
 
     this.activeScreen = 'main-menu';
+    this.introTimers = [];
     this.lastFrameTime = 0;
     this.fpsAccumulator = 0;
     this.fpsFrames = 0;
@@ -418,6 +525,7 @@ class LockedWardEngine {
 
     this.screens = {
       'main-menu': document.getElementById('screen-main-menu'),
+      intro: document.getElementById('screen-intro'),
       'level-select': document.getElementById('screen-level-select'),
       'how-to-play': document.getElementById('screen-how-to-play'),
       settings: document.getElementById('screen-settings'),
@@ -430,10 +538,16 @@ class LockedWardEngine {
       fpsCounter: document.getElementById('hud-fps-counter'),
       hudBottom: document.getElementById('hud-bottom'),
       gameplaySectorBadge: document.getElementById('gameplay-sector-badge'),
+      gameplayObjective: document.getElementById('gameplay-objective'),
+      gameplayObjectiveText: document.getElementById('gameplay-objective-text'),
       levelGrid: document.getElementById('level-grid'),
       selectedLevelSummary: document.getElementById('selected-level-summary'),
       btnLaunchLevel: document.getElementById('btn-launch-level'),
       btnReturnMenu: document.getElementById('btn-return-menu'),
+      btnSkipIntro: document.getElementById('btn-skip-intro'),
+      btnStartMission: document.getElementById('btn-start-mission'),
+      storyLines: document.querySelectorAll('#intro-story-stage .story-line'),
+      introPips: document.querySelectorAll('#intro-progress .progress-pip'),
       scanlinesLayer: document.getElementById('scanlines-layer'),
       settingVolume: document.getElementById('setting-volume'),
       settingVolumeVal: document.getElementById('setting-volume-val'),
@@ -477,6 +591,7 @@ class LockedWardEngine {
   _applySettings() {
     this.atmosphere.fogEnabled = this.settings.fog;
     this.atmosphere.flickerEnabled = this.settings.flicker;
+    this.sound.setVolume(this.settings.volume);
 
     this.container?.classList.toggle('no-fog', !this.settings.fog);
     this.container?.classList.toggle('no-flicker', !this.settings.flicker);
@@ -541,7 +656,7 @@ class LockedWardEngine {
       btn.addEventListener('click', () => {
         const action = btn.getAttribute('data-action');
         if (action === 'play') {
-          this.showScreen('gameplay');
+          this.startIntro();
         } else if (action === 'back') {
           this.showScreen('main-menu');
         } else if (this.screens[action]) {
@@ -550,7 +665,9 @@ class LockedWardEngine {
       });
     });
 
-    this._ui.btnLaunchLevel?.addEventListener('click', () => this.showScreen('gameplay'));
+    this._ui.btnSkipIntro?.addEventListener('click', () => this.launchGameplay());
+    this._ui.btnStartMission?.addEventListener('click', () => this.launchGameplay());
+    this._ui.btnLaunchLevel?.addEventListener('click', () => this.launchGameplay());
     this._ui.btnReturnMenu?.addEventListener('click', () => this.showScreen('main-menu'));
 
     window.addEventListener('keydown', (event) => {
@@ -570,7 +687,72 @@ class LockedWardEngine {
     });
   }
 
+  _clearIntroTimers() {
+    this.introTimers.forEach((id) => clearTimeout(id));
+    this.introTimers = [];
+  }
+
+  startIntro() {
+    this._clearIntroTimers();
+    this.sound.startAmbience();
+    this.sound.playConfirmCue();
+    this.showScreen('intro');
+
+    this._ui.btnStartMission?.classList.remove('is-ready');
+    this._ui.storyLines?.forEach((line) => {
+      line.classList.remove('is-visible', 'is-dimmed');
+    });
+    this._ui.introPips?.forEach((pip, idx) => {
+      pip.classList.toggle('is-active', idx === 0);
+    });
+
+    const beatDelayMs = 3100;
+    const totalBeats = this._ui.storyLines?.length || 0;
+
+    for (let i = 0; i < totalBeats; i += 1) {
+      const timerId = setTimeout(() => {
+        if (this.activeScreen !== 'intro') return;
+        this._revealStoryBeat(i, totalBeats);
+      }, i === 0 ? 280 : i * beatDelayMs);
+      this.introTimers.push(timerId);
+    }
+  }
+
+  _revealStoryBeat(beatIndex, totalBeats) {
+    this._ui.storyLines?.forEach((line, idx) => {
+      if (idx < beatIndex) {
+        line.classList.add('is-visible', 'is-dimmed');
+      } else if (idx === beatIndex) {
+        line.classList.add('is-visible');
+        line.classList.remove('is-dimmed');
+      }
+    });
+
+    this._ui.introPips?.forEach((pip, idx) => {
+      pip.classList.toggle('is-active', idx <= beatIndex);
+    });
+
+    if (beatIndex > 0) {
+      this.sound.playBeatCue();
+    }
+
+    if (beatIndex === totalBeats - 1) {
+      this._ui.btnStartMission?.classList.add('is-ready');
+    }
+  }
+
+  launchGameplay() {
+    this._clearIntroTimers();
+    this.sound.startAmbience();
+    this.sound.playConfirmCue();
+    this._syncLevelUI();
+    this.showScreen('gameplay');
+  }
+
   showScreen(screenName) {
+    if (screenName !== 'intro') {
+      this._clearIntroTimers();
+    }
     this.activeScreen = screenName;
 
     Object.entries(this.screens).forEach(([key, el]) => {
@@ -591,6 +773,7 @@ class LockedWardEngine {
 
     const inGameplay = screenName === 'gameplay';
     this._ui.hudBottom?.classList.toggle('is-hidden', !inGameplay);
+    this._ui.gameplayObjective?.classList.toggle('is-hidden', !inGameplay);
     if (inGameplay) {
       this.canvas.focus();
     }
@@ -612,6 +795,9 @@ class LockedWardEngine {
     }
     if (this._ui.gameplaySectorBadge) {
       this._ui.gameplaySectorBadge.textContent = `${level.code}: ${level.name.toUpperCase()}`;
+    }
+    if (this._ui.gameplayObjectiveText) {
+      this._ui.gameplayObjectiveText.textContent = `Explore ${level.name} • Restore auxiliary power & unlock the sector door`;
     }
 
     const cards = this._ui.levelGrid?.querySelectorAll('.level-card');

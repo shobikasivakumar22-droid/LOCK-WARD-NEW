@@ -454,6 +454,244 @@ body {
 }
 
 /* ==========================================================================
+   Cinematic Introduction & Storyline Screen
+   ========================================================================== */
+
+.intro-screen {
+  padding: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(19, 44, 38, 0.25) 0%, rgba(7, 9, 11, 0.92) 78%);
+}
+
+.cinematic-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(24px, 5.5vh, 48px);
+  background: #040506;
+  z-index: 2;
+  border-color: rgba(75, 143, 126, 0.14);
+}
+
+.cinematic-bar-top {
+  top: 0;
+  border-bottom: 1px solid rgba(75, 143, 126, 0.14);
+}
+
+.cinematic-bar-bottom {
+  bottom: 0;
+  border-top: 1px solid rgba(75, 143, 126, 0.14);
+}
+
+.intro-hospital-visual {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.corridor-arch {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(560px, 68%);
+  height: 76%;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(75, 143, 126, 0.16);
+  border-bottom: none;
+  background:
+    linear-gradient(to bottom, rgba(19, 44, 38, 0.12), rgba(5, 7, 8, 0.72)),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(228, 235, 232, 0.02) 0px,
+      rgba(228, 235, 232, 0.02) 1px,
+      transparent 1px,
+      transparent 44px
+    );
+  box-shadow: 0 0 80px rgba(0, 0, 0, 0.85) inset;
+}
+
+.breaker-spark {
+  position: absolute;
+  left: 50%;
+  top: 16%;
+  width: 140px;
+  height: 140px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(255, 54, 66, 0.22) 0%, rgba(228, 235, 232, 0.06) 35%, transparent 70%);
+  animation: breaker-glitch 4.2s infinite;
+}
+
+@keyframes breaker-glitch {
+  0%, 78%, 82%, 86%, 100% { opacity: 0.25; transform: translateX(-50%) scale(1); }
+  80%, 84% { opacity: 0.9; transform: translateX(-50%) scale(1.18); }
+}
+
+.intro-container {
+  position: relative;
+  z-index: 3;
+  width: min(740px, 90%);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1rem, 2.4vh, 1.75rem);
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  background: rgba(11, 14, 17, 0.78);
+  border: 1px solid var(--border-hospital);
+  border-left: 3px solid var(--emergency-red);
+  border-radius: 4px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.88);
+}
+
+.intro-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--border-hospital);
+  padding-bottom: 0.7rem;
+}
+
+.intro-timestamp {
+  font-family: var(--font-mono);
+  font-size: clamp(0.64rem, 0.85vw, 0.76rem);
+  letter-spacing: 0.16em;
+  color: #f3b5b9;
+}
+
+.btn-skip {
+  appearance: none;
+  background: rgba(17, 21, 24, 0.85);
+  border: 1px solid var(--border-hospital);
+  border-radius: 3px;
+  color: var(--white-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-skip:hover,
+.btn-skip:focus-visible {
+  outline: none;
+  border-color: var(--white-subtle);
+  color: var(--white-subtle);
+  background: rgba(34, 77, 67, 0.35);
+}
+
+.intro-story-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  min-height: clamp(160px, 24vh, 220px);
+}
+
+.story-line {
+  font-size: clamp(0.86rem, 1.25vw, 1.02rem);
+  line-height: 1.65;
+  color: var(--white-subtle);
+  opacity: 0;
+  transform: translateY(12px);
+  filter: blur(2px);
+  transition: opacity 0.85s ease, transform 0.85s ease, filter 0.85s ease;
+}
+
+.story-line.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+
+.story-line.is-dimmed {
+  opacity: 0.58;
+}
+
+.story-lead {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  letter-spacing: 0.14em;
+  color: var(--hospital-green-glow);
+  margin-bottom: 0.2rem;
+}
+
+.intro-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-hospital);
+}
+
+.intro-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.progress-pip {
+  width: 22px;
+  height: 3px;
+  background: rgba(75, 143, 126, 0.25);
+  border-radius: 2px;
+  transition: background 0.35s ease, box-shadow 0.35s ease;
+}
+
+.progress-pip.is-active {
+  background: var(--emergency-red-glow);
+  box-shadow: 0 0 8px var(--emergency-red-glow);
+}
+
+.btn-start-mission {
+  padding: 0.65rem 1.35rem;
+  font-weight: 600;
+}
+
+.btn-start-mission.is-ready {
+  animation: mission-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes mission-pulse {
+  0%, 100% { box-shadow: 0 4px 18px rgba(184, 29, 38, 0.38); }
+  50% { box-shadow: 0 4px 28px rgba(255, 54, 66, 0.72); }
+}
+
+/* Gameplay Objective Banner */
+.gameplay-objective {
+  position: absolute;
+  top: 2.85rem;
+  left: 1.2rem;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.48rem 0.85rem;
+  background: rgba(11, 14, 17, 0.84);
+  border: 1px solid var(--border-hospital);
+  border-left: 3px solid var(--emergency-red-glow);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: clamp(0.64rem, 0.85vw, 0.76rem);
+  color: var(--white-subtle);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.gameplay-objective.is-hidden {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.objective-tag {
+  color: #f3b5b9;
+  letter-spacing: 0.12em;
+  font-weight: 600;
+}
+
+/* ==========================================================================
    Sub-Screens (Level Select, How To Play, Settings, Credits)
    ========================================================================== */
 
