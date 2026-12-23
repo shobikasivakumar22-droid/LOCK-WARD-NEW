@@ -787,6 +787,13 @@ body {
   animation: none;
 }
 
+.game-container.enemy-alert {
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.92),
+    0 0 0 2px rgba(255, 54, 66, 0.65) inset,
+    0 0 45px rgba(255, 54, 66, 0.25);
+}
+
 .inv-btn {
   pointer-events: auto;
   cursor: pointer;

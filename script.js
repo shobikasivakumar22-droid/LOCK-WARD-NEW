@@ -309,6 +309,13 @@ class HospitalEnvironment {
       { x: 698, y: 410 },
       { x: 1236, y: 555 },
     ];
+
+    this.hidingSpots = [
+      { id: 'hide-reception', x: 326, y: 152, w: 68, h: 46, label: 'Reception Alcove' },
+      { id: 'hide-emergency', x: 112, y: 432, w: 68, h: 46, label: 'Emergency Curtain' },
+      { id: 'hide-patients', x: 888, y: 196, w: 68, h: 46, label: 'Patient Room 102' },
+      { id: 'hide-basement', x: 904, y: 616, w: 68, h: 46, label: 'Basement Shadows' },
+    ];
   }
 
   getColliders(level, unlockedDoors = new Set()) {
@@ -397,6 +404,22 @@ class HospitalEnvironment {
       ctx.fillRect(sx - 52, sy - 10, 104, 13);
       ctx.fillStyle = zone.id === 'exit' ? 'rgba(255, 120, 128, 0.85)' : 'rgba(138, 175, 165, 0.78)';
       ctx.fillText(zone.label, sx, sy);
+    }
+    ctx.restore();
+
+    // 5B. Safe Hiding Locations
+    ctx.save();
+    ctx.font = '600 9px "Cascadia Code", Consolas, monospace';
+    ctx.textAlign = 'center';
+    for (const spot of this.hidingSpots) {
+      ctx.fillStyle = 'rgba(34, 77, 67, 0.22)';
+      ctx.fillRect(spot.x, spot.y, spot.w, spot.h);
+      ctx.strokeStyle = 'rgba(107, 212, 182, 0.45)';
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(spot.x, spot.y, spot.w, spot.h);
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(169, 224, 209, 0.72)';
+      ctx.fillText('SAFE HIDE [H]', spot.x + spot.w * 0.5, spot.y + spot.h * 0.5 + 3);
     }
     ctx.restore();
 
@@ -564,6 +587,15 @@ const LEVEL_BLUEPRINTS = [
     brief: 'Flooded reception desk, shattered triage glass, and the rusted intake gate.',
     spawn: { x: 136, y: 200 },
     lockedDoors: ['door-operating', 'door-security', 'door-generator', 'door-basement', 'door-exit'],
+    enemyConfig: {
+      patrolSpeed: 110,
+      chaseSpeed: 150,
+      detectRange: 165,
+      waypoints: [
+        { x: 320, y: 360 },
+        { x: 880, y: 360 },
+      ],
+    },
   },
   {
     id: 2,
@@ -577,6 +609,17 @@ const LEVEL_BLUEPRINTS = [
     brief: 'Patient rooms and security wing with erratic power relays.',
     spawn: { x: 575, y: 360 },
     lockedDoors: ['door-operating', 'door-generator', 'door-basement', 'door-exit'],
+    enemyConfig: {
+      patrolSpeed: 125,
+      chaseSpeed: 162,
+      detectRange: 185,
+      waypoints: [
+        { x: 240, y: 360 },
+        { x: 756, y: 360 },
+        { x: 756, y: 200 },
+        { x: 756, y: 360 },
+      ],
+    },
   },
   {
     id: 3,
@@ -590,6 +633,18 @@ const LEVEL_BLUEPRINTS = [
     brief: 'Abandoned operating lamps, instrument trays, and locked scrub doors.',
     spawn: { x: 1110, y: 360 },
     lockedDoors: ['door-generator', 'door-basement', 'door-exit'],
+    enemyConfig: {
+      patrolSpeed: 138,
+      chaseSpeed: 172,
+      detectRange: 198,
+      waypoints: [
+        { x: 180, y: 360 },
+        { x: 580, y: 360 },
+        { x: 580, y: 210 },
+        { x: 580, y: 360 },
+        { x: 960, y: 360 },
+      ],
+    },
   },
   {
     id: 4,
@@ -603,6 +658,17 @@ const LEVEL_BLUEPRINTS = [
     brief: 'Failing backup generator and dark basement stairwell.',
     spawn: { x: 700, y: 360 },
     lockedDoors: ['door-exit'],
+    enemyConfig: {
+      patrolSpeed: 150,
+      chaseSpeed: 180,
+      detectRange: 210,
+      waypoints: [
+        { x: 280, y: 360 },
+        { x: 950, y: 360 },
+        { x: 950, y: 540 },
+        { x: 950, y: 360 },
+      ],
+    },
   },
   {
     id: 5,
@@ -616,6 +682,17 @@ const LEVEL_BLUEPRINTS = [
     brief: 'Final sprint through the dark hospital to the chained perimeter exit.',
     spawn: { x: 136, y: 360 },
     lockedDoors: ['door-exit'],
+    enemyConfig: {
+      patrolSpeed: 162,
+      chaseSpeed: 188,
+      detectRange: 222,
+      waypoints: [
+        { x: 260, y: 360 },
+        { x: 1140, y: 360 },
+        { x: 1140, y: 540 },
+        { x: 1140, y: 360 },
+      ],
+    },
   },
 ];
 
@@ -721,6 +798,25 @@ class SoundEngine {
     gain.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 0.4);
+  }
+
+  playWarningCue() {
+    if (!this._ensureContext()) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.setValueAtTime(135, now + 0.14);
+
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.36);
   }
 }
 
@@ -1899,6 +1995,247 @@ class InteractionSystem {
 }
 
 /**
+ * Mysterious Hospital Security Entity ("The Warden").
+ * States: PATROL -> CHASE -> SEARCH -> PATROL.
+ * Fair, non-graphic containment AI with level-specific patrol patterns.
+ */
+class SecurityEntity {
+  constructor(sound) {
+    this.sound = sound;
+    this.x = 640;
+    this.y = 360;
+    this.radius = 16;
+    this.angle = 0;
+    this.state = 'PATROL'; // 'PATROL' | 'CHASE' | 'SEARCH'
+    this.patrolSpeed = 120;
+    this.chaseSpeed = 160;
+    this.detectRange = 180;
+    this.waypoints = [{ x: 320, y: 360 }, { x: 900, y: 360 }];
+    this.waypointIndex = 0;
+    this.lastSeen = { x: 640, y: 360 };
+    this.searchTimer = 0;
+    this.animTime = 0;
+    this.captureCooldown = 0;
+  }
+
+  loadLevel(level) {
+    const cfg = level.enemyConfig || {
+      patrolSpeed: 120,
+      chaseSpeed: 160,
+      detectRange: 180,
+      waypoints: [{ x: 320, y: 360 }, { x: 900, y: 360 }],
+    };
+    this.patrolSpeed = cfg.patrolSpeed;
+    this.chaseSpeed = cfg.chaseSpeed;
+    this.detectRange = cfg.detectRange;
+    this.waypoints = cfg.waypoints;
+    this.waypointIndex = 0;
+    this.x = this.waypoints[0].x;
+    this.y = this.waypoints[0].y;
+    this.state = 'PATROL';
+    this.searchTimer = 0;
+    this.captureCooldown = 1.5;
+  }
+
+  _hasLineOfSight(px, py, colliders) {
+    // Simple 6-step ray check against walls so entity doesn't see through solid walls
+    for (let i = 1; i <= 5; i += 1) {
+      const t = i / 6;
+      const sx = this.x + (px - this.x) * t;
+      const sy = this.y + (py - this.y) * t;
+      for (const box of colliders) {
+        if (box.type === 'wall' || box.type === 'locked') {
+          if (sx >= box.x && sx <= box.x + box.w && sy >= box.y && sy <= box.y + box.h) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  update(dt, player, colliders, callbacks) {
+    this.animTime += dt * 4.5;
+    if (this.captureCooldown > 0) {
+      this.captureCooldown = Math.max(0, this.captureCooldown - dt);
+    }
+
+    const distToPlayer = Math.hypot(player.x - this.x, player.y - this.y);
+    const canSee =
+      !player.isHidden &&
+      this.captureCooldown <= 0 &&
+      distToPlayer <= this.detectRange &&
+      this._hasLineOfSight(player.x, player.y, colliders);
+
+    if (canSee) {
+      if (this.state !== 'CHASE') {
+        this.state = 'CHASE';
+        this.sound.playWarningCue();
+        callbacks.onAlertChange?.('CHASE');
+      }
+      this.lastSeen.x = player.x;
+      this.lastSeen.y = player.y;
+    } else if (this.state === 'CHASE') {
+      this.state = 'SEARCH';
+      this.searchTimer = 3.2;
+      callbacks.onAlertChange?.('SEARCH');
+    }
+
+    let targetX = this.x;
+    let targetY = this.y;
+    let speed = this.patrolSpeed;
+
+    if (this.state === 'CHASE') {
+      targetX = player.x;
+      targetY = player.y;
+      speed = this.chaseSpeed;
+
+      if (distToPlayer < this.radius + player.radius - 2) {
+        this.captureCooldown = 2.5;
+        this.state = 'PATROL';
+        this.x = this.waypoints[0].x;
+        this.y = this.waypoints[0].y;
+        callbacks.onCaught?.();
+        return;
+      }
+    } else if (this.state === 'SEARCH') {
+      targetX = this.lastSeen.x;
+      targetY = this.lastSeen.y;
+      speed = this.patrolSpeed * 1.1;
+      const distLast = Math.hypot(targetX - this.x, targetY - this.y);
+      if (distLast < 14) {
+        this.searchTimer -= dt;
+        this.angle += dt * 2.4;
+        if (this.searchTimer <= 0) {
+          this.state = 'PATROL';
+          callbacks.onAlertChange?.('PATROL');
+        }
+        return;
+      }
+    } else {
+      const wp = this.waypoints[this.waypointIndex];
+      targetX = wp.x;
+      targetY = wp.y;
+      if (Math.hypot(targetX - this.x, targetY - this.y) < 10) {
+        this.waypointIndex = (this.waypointIndex + 1) % this.waypoints.length;
+      }
+    }
+
+    const dx = targetX - this.x;
+    const dy = targetY - this.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 1) {
+      this.angle = Math.atan2(dy, dx);
+      const stepX = (dx / dist) * speed * dt;
+      const stepY = (dy / dist) * speed * dt;
+      this.x += stepX;
+      this._resolveAxis('x', colliders);
+      this.y += stepY;
+      this._resolveAxis('y', colliders);
+    }
+  }
+
+  _resolveAxis(axis, colliders) {
+    const r = this.radius;
+    for (const box of colliders) {
+      const cx = Math.max(box.x, Math.min(this.x, box.x + box.w));
+      const cy = Math.max(box.y, Math.min(this.y, box.y + box.h));
+      const dx = this.x - cx;
+      const dy = this.y - cy;
+      if (dx * dx + dy * dy < r * r) {
+        if (axis === 'x') {
+          this.x = this.x < box.x + box.w * 0.5 ? box.x - r : box.x + box.w + r;
+        } else {
+          this.y = this.y < box.y + box.h * 0.5 ? box.y - r : box.y + box.h + r;
+        }
+      }
+    }
+  }
+
+  render(ctx) {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    // Sweeping scanner cone
+    const coneColor =
+      this.state === 'CHASE'
+        ? 'rgba(255, 54, 66, 0.22)'
+        : this.state === 'SEARCH'
+          ? 'rgba(201, 169, 89, 0.18)'
+          : 'rgba(184, 29, 38, 0.11)';
+    ctx.fillStyle = coneColor;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, this.detectRange * 0.72, this.angle - 0.36, this.angle + 0.36);
+    ctx.closePath();
+    ctx.fill();
+
+    // Shadow & mysterious silhouette
+    const hover = Math.sin(this.animTime) * 1.5;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 15, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(0, hover);
+    ctx.fillStyle = '#121518';
+    ctx.strokeStyle = this.state === 'CHASE' ? '#ff3642' : '#4c5955';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-12, -12, 24, 24, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing visor slit
+    ctx.fillStyle = this.state === 'CHASE' ? '#ff3642' : this.state === 'SEARCH' ? '#c9a959' : '#8f1d24';
+    ctx.fillRect(-7, -6, 14, 4);
+
+    // Alert Indicator Badge (! or ?)
+    if (this.state !== 'PATROL') {
+      ctx.font = '700 13px "Cascadia Code", Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = this.state === 'CHASE' ? '#ff3642' : '#c9a959';
+      ctx.fillText(this.state === 'CHASE' ? '!' : '?', 0, -20);
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Triggers periodic non-graphic suspenseful environmental events.
+ */
+class HorrorEventSystem {
+  constructor(sound, atmosphere) {
+    this.sound = sound;
+    this.atmosphere = atmosphere;
+    this.timer = 14;
+    this.index = 0;
+    this.events = [
+      'DISTANT LOCKDOWN CLANG — SOMETHING ECHOED DOWN THE HALL',
+      'ELECTRICAL SURGE — CORRIDOR LIGHTS FLUCTUATING',
+      'STATIC BURST — SECURITY INTERCOM CRACKLED NEARBY',
+    ];
+  }
+
+  reset() {
+    this.timer = 14;
+  }
+
+  update(dt, onToast) {
+    this.timer -= dt;
+    if (this.timer <= 0) {
+      this.timer = 16 + Math.random() * 8;
+      const msg = this.events[this.index % this.events.length];
+      this.index += 1;
+      this.sound.playBeatCue();
+      this.atmosphere.triggerShake(2.2, 0.18);
+      onToast(msg);
+    }
+  }
+}
+
+/**
  * Reusable 2D Player Controller for LOCKED WARD.
  * Handles WASD/Arrow movement, smooth acceleration, directional sprite states,
  * idle/walk animation cycles, and axis-separated AABB collision resolution.
@@ -1919,6 +2256,7 @@ class PlayerController {
     this.state = 'idle'; // 'idle' | 'walk'
     this.animTime = 0;
     this.isBlockedByLocked = false;
+    this.isHidden = false;
   }
 
   setPosition(x, y) {
@@ -1927,9 +2265,17 @@ class PlayerController {
     this.vx = 0;
     this.vy = 0;
     this.state = 'idle';
+    this.isHidden = false;
   }
 
   update(dt, input, colliders = [], bounds = { width: 1280, height: 720 }) {
+    if (this.isHidden) {
+      this.vx = 0;
+      this.vy = 0;
+      this.state = 'idle';
+      this.animTime += dt * 2.0;
+      return;
+    }
     let moveX = 0;
     let moveY = 0;
 
@@ -2029,6 +2375,9 @@ class PlayerController {
   render(ctx) {
     ctx.save();
     ctx.translate(this.x, this.y);
+    if (this.isHidden) {
+      ctx.globalAlpha = 0.42;
+    }
 
     const isWalk = this.state === 'walk';
     const stride = isWalk ? Math.sin(this.animTime) * 5.5 : 0;
@@ -2234,7 +2583,7 @@ class AtmosphereRenderer {
     }
   }
 
-  render(ctx, level, pointer, player = null, isGameplay = false, hospital = null, interaction = null) {
+  render(ctx, level, pointer, player = null, isGameplay = false, hospital = null, interaction = null, enemy = null) {
     ctx.save();
 
     // Subtle Camera Shake & Walking/Breathing Sway
@@ -2291,9 +2640,12 @@ class AtmosphereRenderer {
     ctx.fillStyle = overheadGrad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // 4. Interactive Object Indicators & Playable Character Sprite
+    // 4. Interactive Object Indicators, Security Entity & Playable Character Sprite
     if (isGameplay && interaction) {
       interaction.renderIndicators(ctx, this.elapsed);
+    }
+    if (isGameplay && enemy) {
+      enemy.render(ctx);
     }
     if (isGameplay && player) {
       player.render(ctx);
@@ -2463,6 +2815,8 @@ class LockedWardEngine {
     this.interaction = new InteractionSystem(this.hospital, this.sound, this.inventory, this.puzzles);
     this.player = new PlayerController(this.levels.getCurrentLevel().spawn);
     this.atmosphere = new AtmosphereRenderer(GAME_CONFIG.logicalWidth, GAME_CONFIG.logicalHeight);
+    this.enemy = new SecurityEntity(this.sound);
+    this.horrorEvents = new HorrorEventSystem(this.sound, this.atmosphere);
 
     this.activeScreen = 'main-menu';
     this.introTimers = [];
@@ -2497,6 +2851,7 @@ class LockedWardEngine {
       invPower: document.getElementById('inv-power'),
       powerProgressFill: document.getElementById('power-progress-fill'),
       invCount: document.getElementById('inv-count'),
+      invStealth: document.getElementById('inv-stealth'),
       invPuzzle: document.getElementById('inv-puzzle'),
       btnToggleInventory: document.getElementById('btn-toggle-inventory'),
       btnCloseInventory: document.getElementById('btn-close-inventory'),
@@ -2662,6 +3017,10 @@ class LockedWardEngine {
         if (!this.isDocumentOpen && !this.puzzles.isOpen) {
           this.toggleInventoryPanel();
         }
+      } else if (event.code === 'KeyH' && this.activeScreen === 'gameplay' && !event.repeat) {
+        if (!this.isDocumentOpen && !this.isInventoryOpen && !this.puzzles.isOpen) {
+          this.toggleHide();
+        }
       } else if (event.code === 'KeyF') {
         this.atmosphere.flashlightEnabled = !this.atmosphere.flashlightEnabled;
       } else if (event.code === 'Escape') {
@@ -2680,6 +3039,8 @@ class LockedWardEngine {
           const level = this.levels.selectLevel(num - 1);
           this.player.setPosition(level.spawn.x, level.spawn.y);
           this.interaction.loadLevel(level);
+          this.enemy.loadLevel(level);
+          this.horrorEvents.reset();
           this._syncLevelUI();
           this._syncInventoryHUD();
         }
@@ -2748,6 +3109,32 @@ class LockedWardEngine {
     setTimeout(() => veil.classList.remove('is-active'), 260);
   }
 
+  toggleHide() {
+    if (this.player.isHidden) {
+      this.player.isHidden = false;
+      this.showToast('Exited hiding spot.');
+      this._syncInventoryHUD();
+      return;
+    }
+
+    const spot = this.hospital.hidingSpots.find(
+      (s) =>
+        this.player.x >= s.x - 10 &&
+        this.player.x <= s.x + s.w + 10 &&
+        this.player.y >= s.y - 10 &&
+        this.player.y <= s.y + s.h + 10
+    );
+
+    if (spot) {
+      this.player.isHidden = true;
+      this.sound.playBeatCue();
+      this.showToast(`Hidden inside ${spot.label} — Safe from detection.`, 'success');
+      this._syncInventoryHUD();
+    } else {
+      this.showToast('Move to a SAFE HIDE [H] zone to hide.');
+    }
+  }
+
   launchGameplay() {
     this._clearIntroTimers();
     this._flashTransition();
@@ -2757,6 +3144,8 @@ class LockedWardEngine {
     const level = this.levels.getCurrentLevel();
     this.player.setPosition(level.spawn.x, level.spawn.y);
     this.interaction.loadLevel(level);
+    this.enemy.loadLevel(level);
+    this.horrorEvents.reset();
     this._syncLevelUI();
     this._syncInventoryHUD();
     this.showScreen('gameplay');
@@ -2850,6 +3239,24 @@ class LockedWardEngine {
       this._ui.invCount.textContent = `ITEMS: ${count} / ${this.inventory.getTotal()}`;
       this._ui.invCount.classList.toggle('is-ready', count > 0);
     }
+    if (this._ui.invStealth) {
+      if (this.player.isHidden) {
+        this._ui.invStealth.textContent = 'STATUS: HIDDEN';
+        this._ui.invStealth.classList.add('is-ready');
+        this._ui.invStealth.classList.remove('is-off');
+      } else if (this.enemy.state === 'CHASE') {
+        this._ui.invStealth.textContent = 'ALERT: CHASE!';
+        this._ui.invStealth.classList.add('is-off');
+        this._ui.invStealth.classList.remove('is-ready');
+      } else if (this.enemy.state === 'SEARCH') {
+        this._ui.invStealth.textContent = 'ALERT: SEARCHING';
+        this._ui.invStealth.classList.remove('is-ready', 'is-off');
+      } else {
+        this._ui.invStealth.textContent = 'STATUS: EXPOSED';
+        this._ui.invStealth.classList.remove('is-ready', 'is-off');
+      }
+    }
+    this.container?.classList.toggle('enemy-alert', this.enemy.state === 'CHASE');
     if (this._ui.invPuzzle) {
       this._ui.invPuzzle.textContent = st.puzzleSolved ? 'RELAY: AUTHORIZED' : 'RELAY: LOCKED';
       this._ui.invPuzzle.classList.toggle('is-ready', st.puzzleSolved);
@@ -2943,11 +3350,24 @@ class LockedWardEngine {
 
     if (isGameplay) {
       const colliders = this.hospital.getColliders(currentLevel, this.interaction.state.unlockedDoors);
-      if (!this.isDocumentOpen && !this.isInventoryOpen && !this.puzzles.isOpen) {
+      const modalOpen = this.isDocumentOpen || this.isInventoryOpen || this.puzzles.isOpen;
+      if (!modalOpen) {
         this.player.update(dt, this.input, colliders, {
           width: GAME_CONFIG.logicalWidth,
           height: GAME_CONFIG.logicalHeight,
         });
+        this.enemy.update(dt, this.player, colliders, {
+          onAlertChange: () => this._syncInventoryHUD(),
+          onCaught: () => {
+            this._flashTransition();
+            this.sound.playWarningCue();
+            this.atmosphere.triggerShake(5, 0.35);
+            this.player.setPosition(currentLevel.spawn.x, currentLevel.spawn.y);
+            this.showToast('CONTAINMENT BREACH — Returned safely to sector entry.', 'warning');
+            this._syncInventoryHUD();
+          },
+        });
+        this.horrorEvents.update(dt, (msg) => this.showToast(msg));
       }
       this.interaction.update(this.player);
 
@@ -2968,7 +3388,8 @@ class LockedWardEngine {
       this.player,
       isGameplay,
       this.hospital,
-      this.interaction
+      this.interaction,
+      this.enemy
     );
     this._updateFPS(dt);
 
