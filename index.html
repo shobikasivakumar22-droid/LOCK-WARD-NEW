@@ -58,6 +58,7 @@
            SCREEN 1: MAIN MENU
            ================================================================ -->
       <section id="screen-main-menu" class="menu-screen is-active" aria-label="Main Menu">
+        <img src="assets/images/menu-bg.jpg" alt="" class="screen-bg-image" aria-hidden="true" />
         <div class="menu-layout">
           <div class="title-block">
             <div class="emergency-tag">
@@ -106,6 +107,7 @@
            SCREEN 1B: CINEMATIC INTRODUCTION & STORYLINE
            ================================================================ -->
       <section id="screen-intro" class="menu-screen intro-screen" aria-label="Story Introduction" hidden>
+        <img src="assets/images/intro-bg.jpg" alt="" class="screen-bg-image" aria-hidden="true" />
         <div class="cinematic-bar cinematic-bar-top" aria-hidden="true"></div>
         <div class="cinematic-bar cinematic-bar-bottom" aria-hidden="true"></div>
 
@@ -558,6 +560,9 @@
           <div id="puzzle-feedback" class="puzzle-feedback" aria-live="polite"></div>
         </div>
       </div>
+
+      <!-- Paper Pops / Confetti Celebration Overlay -->
+      <canvas id="confetti-canvas" class="confetti-canvas" width="1280" height="720" aria-hidden="true"></canvas>
 
       <footer id="hud-bottom" class="hud-bottom is-hidden">
         <span id="gameplay-sector-badge" class="sector-pill">SECTOR-01: ADMISSION WING</span>

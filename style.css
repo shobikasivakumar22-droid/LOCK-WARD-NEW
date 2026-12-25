@@ -4,25 +4,25 @@
    ========================================================================== */
 
 :root {
-  /* Core Palette */
-  --charcoal-deep: #090b0d;
-  --charcoal-base: #111518;
-  --charcoal-elevated: rgba(18, 23, 26, 0.88);
+  /* Core Navy Blue & Luminous Horror Palette */
+  --charcoal-deep: #091326;
+  --charcoal-base: #0f1f3d;
+  --charcoal-elevated: rgba(13, 28, 56, 0.9);
 
-  --hospital-green-dark: #132c26;
-  --hospital-green: #224d43;
-  --hospital-green-glow: #4b8f7e;
+  --hospital-green-dark: #102a49;
+  --hospital-green: #1d4e7a;
+  --hospital-green-glow: #38bdf8;
 
-  --emergency-red-dark: #6e0e14;
-  --emergency-red: #b81d26;
-  --emergency-red-glow: #ff3642;
+  --emergency-red-dark: #7a1426;
+  --emergency-red: #c9253b;
+  --emergency-red-glow: #ff4d67;
 
-  --white-subtle: #e4ebe8;
-  --white-muted: #8a9994;
-  --white-dim: #4c5955;
+  --white-subtle: #f0f6ff;
+  --white-muted: #a6c0e0;
+  --white-dim: #5e7da6;
 
-  --border-hospital: rgba(75, 143, 126, 0.24);
-  --border-red: rgba(255, 54, 66, 0.48);
+  --border-hospital: rgba(56, 189, 248, 0.34);
+  --border-red: rgba(255, 77, 103, 0.56);
 
   --font-display: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --font-ui: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
@@ -58,8 +58,8 @@ body {
   justify-content: center;
   padding: clamp(0.4rem, 1.5vw, 1.25rem);
   background:
-    radial-gradient(circle at 50% 40%, rgba(34, 77, 67, 0.16) 0%, transparent 60%),
-    radial-gradient(circle at 50% 50%, #0d1013 0%, #050608 100%);
+    radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.2) 0%, transparent 62%),
+    radial-gradient(circle at 50% 50%, #0d1d3a 0%, #060e1f 100%);
 }
 
 /* Responsive 16:9 Container */
@@ -285,6 +285,45 @@ body {
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;
+}
+
+/* Front-End Illustrated Background Images */
+.screen-bg-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.56;
+  filter: saturate(1.18) contrast(1.06);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#screen-main-menu::before,
+#screen-intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(9, 19, 38, 0.42) 0%, rgba(6, 14, 30, 0.86) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.menu-layout,
+.intro-container {
+  position: relative;
+  z-index: 3;
+}
+
+/* Paper Pops / Confetti Celebration Canvas */
+.confetti-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 26;
 }
 
 /* ==========================================================================

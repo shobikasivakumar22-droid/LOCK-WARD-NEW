@@ -194,17 +194,17 @@ class InventorySystem {
 class HospitalEnvironment {
   constructor() {
     this.zones = [
-      { id: 'entrance', label: 'ENTRANCE', x: 24, y: 24, w: 206, h: 286, floor: '#0d1514' },
-      { id: 'reception', label: 'RECEPTION', x: 230, y: 24, w: 240, h: 286, floor: '#0e1716' },
-      { id: 'nurse', label: 'NURSE STATION', x: 470, y: 24, w: 210, h: 286, floor: '#0d1816' },
-      { id: 'patients', label: 'PATIENT ROOMS', x: 680, y: 24, w: 300, h: 286, floor: '#0c1415' },
-      { id: 'operating', label: 'OPERATING ROOM', x: 980, y: 24, w: 276, h: 286, floor: '#0a1917' },
-      { id: 'corridor', label: 'MAIN CORRIDOR', x: 24, y: 310, w: 1232, h: 100, floor: '#0b1113' },
-      { id: 'emergency', label: 'EMERGENCY WARD', x: 24, y: 410, w: 316, h: 286, floor: '#101415' },
-      { id: 'security', label: 'SECURITY ROOM', x: 340, y: 410, w: 230, h: 286, floor: '#0b1214' },
-      { id: 'generator', label: 'GENERATOR ROOM', x: 570, y: 410, w: 260, h: 286, floor: '#111312' },
-      { id: 'basement', label: 'BASEMENT B1', x: 830, y: 410, w: 240, h: 286, floor: '#090c0e' },
-      { id: 'exit', label: 'FINAL EXIT', x: 1070, y: 410, w: 186, h: 286, floor: '#120d0e' },
+      { id: 'entrance', label: 'ENTRANCE', x: 24, y: 24, w: 206, h: 286, floor: '#102140' },
+      { id: 'reception', label: 'RECEPTION', x: 230, y: 24, w: 240, h: 286, floor: '#13264a' },
+      { id: 'nurse', label: 'NURSE STATION', x: 470, y: 24, w: 210, h: 286, floor: '#112547' },
+      { id: 'patients', label: 'PATIENT ROOMS', x: 680, y: 24, w: 300, h: 286, floor: '#102242' },
+      { id: 'operating', label: 'OPERATING ROOM', x: 980, y: 24, w: 276, h: 286, floor: '#0f274a' },
+      { id: 'corridor', label: 'MAIN CORRIDOR', x: 24, y: 310, w: 1232, h: 100, floor: '#14294f' },
+      { id: 'emergency', label: 'EMERGENCY WARD', x: 24, y: 410, w: 316, h: 286, floor: '#132344' },
+      { id: 'security', label: 'SECURITY ROOM', x: 340, y: 410, w: 230, h: 286, floor: '#10203e' },
+      { id: 'generator', label: 'GENERATOR ROOM', x: 570, y: 410, w: 260, h: 286, floor: '#142444' },
+      { id: 'basement', label: 'BASEMENT B1', x: 830, y: 410, w: 240, h: 286, floor: '#0e1b36' },
+      { id: 'exit', label: 'FINAL EXIT', x: 1070, y: 410, w: 186, h: 286, floor: '#152242' },
     ];
 
     this.walls = [
@@ -357,12 +357,12 @@ class HospitalEnvironment {
     // Zone Floor Accents & Industrial Pipes
     this._renderZoneAccents(sCtx, level);
 
-    // Walls
+    // Walls (Navy Blue with Glowing Cyan Trim)
     for (const wall of this.walls) {
-      sCtx.fillStyle = '#141a1c';
+      sCtx.fillStyle = '#1b3664';
       sCtx.fillRect(wall.x, wall.y, wall.w, wall.h);
-      sCtx.strokeStyle = 'rgba(75, 143, 126, 0.34)';
-      sCtx.lineWidth = 1;
+      sCtx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      sCtx.lineWidth = 1.2;
       sCtx.strokeRect(wall.x, wall.y, wall.w, wall.h);
     }
 
@@ -432,14 +432,18 @@ class HospitalEnvironment {
       ctx.fillRect(win.x, win.y, win.w, win.h);
     }
 
-    // 4. Doors (Locked = Emergency Red, Unlocked = Clinical Green)
+    // 4. Doors (Glowing Emergency Red when Locked, Luminous Cyan-Emerald when Unlocked)
     for (const door of this.doors) {
       const isLocked = lockedSet.has(door.id) && !unlockedDoors.has(door.id);
-      ctx.fillStyle = isLocked ? '#381014' : 'rgba(34, 77, 67, 0.35)';
+      ctx.save();
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = isLocked ? 'rgba(255, 77, 103, 0.85)' : 'rgba(56, 189, 248, 0.75)';
+      ctx.fillStyle = isLocked ? '#4a1222' : 'rgba(56, 189, 248, 0.25)';
       ctx.fillRect(door.x, door.y, door.w, door.h);
-      ctx.strokeStyle = isLocked ? 'rgba(255, 54, 66, 0.85)' : 'rgba(75, 143, 126, 0.65)';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = isLocked ? '#ff4d67' : '#38bdf8';
+      ctx.lineWidth = 2;
       ctx.strokeRect(door.x, door.y, door.w, door.h);
+      ctx.restore();
     }
 
     // 6. Emergency Beacons & Corridor Ceiling Lights (Power-Dependent)
@@ -889,19 +893,29 @@ class SoundEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 180;
+    filter.frequency.value = 320;
 
-    const droneGain = this.ctx.createGain();
-    droneGain.gain.setValueAtTime(0.001, now);
-    droneGain.gain.exponentialRampToValueAtTime(0.18, now + 1.8);
+    // Gentle breathing LFO on the filter for a warm atmospheric synth pad
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    lfo.frequency.value = 0.16;
+    lfoGain.gain.value = 110;
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+    lfo.start(now);
 
-    filter.connect(droneGain);
-    droneGain.connect(this.musicGain);
+    const padGain = this.ctx.createGain();
+    padGain.gain.setValueAtTime(0.001, now);
+    padGain.gain.exponentialRampToValueAtTime(0.11, now + 2.2);
 
-    const freqs = [52, 78, 103.5, 116.5];
+    filter.connect(padGain);
+    padGain.connect(this.musicGain);
+
+    // Warm D-minor atmospheric chord (D3, A3, C4, E4) using smooth sine/triangle waves
+    const freqs = [146.83, 220.0, 261.63, 329.63];
     freqs.forEach((hz, idx) => {
       const osc = this.ctx.createOscillator();
-      osc.type = idx === 0 ? 'sawtooth' : 'sine';
+      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
       osc.frequency.value = hz;
       osc.connect(filter);
       osc.start(now);
@@ -911,7 +925,7 @@ class SoundEngine {
     this.isDronePlaying = true;
   }
 
-  _tone(type, startFreq, endFreq, duration, volume = 0.12, delay = 0) {
+  _tone(type, startFreq, endFreq, duration, volume = 0.1, delay = 0) {
     if (!this._ensureContext()) return;
     const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
@@ -921,7 +935,8 @@ class SoundEngine {
     if (endFreq !== startFreq) {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
     }
-    gain.gain.setValueAtTime(volume, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
     gain.connect(this.sfxGain);
@@ -930,58 +945,62 @@ class SoundEngine {
   }
 
   playFootstepCue() {
-    this._tone('triangle', 95, 48, 0.08, 0.06);
+    this._tone('sine', 120, 62, 0.065, 0.045);
   }
 
   playDoorOpenCue() {
-    this._tone('sawtooth', 120, 210, 0.24, 0.1);
+    this._tone('sine', 293.66, 440.0, 0.22, 0.09, 0);
+    this._tone('triangle', 440.0, 587.33, 0.24, 0.07, 0.06);
   }
 
   playDoorLockedCue() {
-    this._tone('square', 110, 82, 0.09, 0.08, 0);
-    this._tone('square', 95, 74, 0.09, 0.08, 0.11);
+    this._tone('sine', 165, 130, 0.08, 0.07, 0);
+    this._tone('sine', 150, 120, 0.09, 0.07, 0.1);
   }
 
   playItemCollectCue() {
-    this._tone('sine', 440, 440, 0.12, 0.1, 0);
-    this._tone('sine', 660, 660, 0.18, 0.1, 0.09);
+    this._tone('sine', 523.25, 523.25, 0.12, 0.09, 0);
+    this._tone('sine', 659.25, 659.25, 0.12, 0.09, 0.07);
+    this._tone('sine', 783.99, 783.99, 0.2, 0.1, 0.14);
   }
 
   playPuzzleCompleteCue() {
-    this._tone('triangle', 330, 330, 0.14, 0.1, 0);
-    this._tone('triangle', 440, 440, 0.14, 0.1, 0.09);
-    this._tone('triangle', 554.37, 554.37, 0.26, 0.11, 0.18);
+    [440.0, 554.37, 659.25, 880.0].forEach((freq, i) => {
+      this._tone('sine', freq, freq, 0.24, 0.08, i * 0.07);
+    });
   }
 
   playLevelCompleteCue() {
-    [261.63, 329.63, 392.0].forEach((freq, i) => {
-      this._tone('triangle', freq, freq, 0.25, 0.11, i * 0.11);
+    [392.0, 493.88, 587.33, 783.99].forEach((freq, i) => {
+      this._tone('triangle', freq, freq, 0.3, 0.09, i * 0.09);
     });
   }
 
   playBeatCue() {
-    this._tone('sine', 220, 110, 0.45, 0.07);
+    this._tone('sine', 329.63, 293.66, 0.28, 0.055);
   }
 
   playConfirmCue() {
-    this._tone('triangle', 160, 80, 0.26, 0.12);
+    this._tone('sine', 392.0, 523.25, 0.18, 0.085);
   }
 
   playWarningCue() {
-    this._tone('sawtooth', 195, 130, 0.28, 0.11);
+    this._tone('triangle', 293.66, 220.0, 0.22, 0.09, 0);
+    this._tone('sine', 220.0, 185.0, 0.24, 0.08, 0.12);
   }
 
   playPowerSurgeCue() {
-    this._tone('triangle', 85, 340, 0.55, 0.14);
+    this._tone('sine', 220.0, 587.33, 0.42, 0.1);
+    this._tone('triangle', 329.63, 659.25, 0.45, 0.07, 0.08);
   }
 
   playBasementRumbleCue() {
-    this._tone('sawtooth', 58, 38, 0.78, 0.13);
+    this._tone('sine', 110.0, 73.42, 0.55, 0.1);
   }
 
   playVictoryCue() {
-    [261.63, 329.63, 392.0, 523.25].forEach((freq, idx) => {
-      this._tone('triangle', freq, freq, 0.5, 0.12, idx * 0.12);
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      this._tone('triangle', freq, freq, 0.55, 0.1, idx * 0.11);
     });
   }
 }
@@ -1029,7 +1048,13 @@ class AssetManager {
       ...(manifest.sprites || []).map((item) => this.loadImage(item.key, item.file, true)),
       ...(manifest.audio || []).map((item) => this.loadAudio(item.key, item.file)),
     ];
-    return Promise.all(tasks);
+    const results = await Promise.allSettled(tasks);
+    results.forEach((res) => {
+      if (res.status === 'rejected') {
+        console.warn('[LOCKED WARD] Asset fallback active:', res.reason?.message || res.reason);
+      }
+    });
+    return results;
   }
 }
 
@@ -2483,22 +2508,26 @@ class InteractionSystem {
   }
 
   renderIndicators(ctx, elapsed) {
-    // Draw visible pickups (keycard & document) on surfaces
+    // Draw visible pickups (keycard & document) with glowing halos
     for (const item of this.items) {
       if (item.type === 'keycard' && !item.collected) {
-        const pulse = 0.65 + 0.35 * Math.sin(elapsed * 4.5);
+        const pulse = 0.7 + 0.3 * Math.sin(elapsed * 4.5);
         ctx.save();
-        ctx.fillStyle = `rgba(90, 220, 190, ${pulse})`;
+        ctx.shadowBlur = 16;
+        ctx.shadowColor = '#38bdf8';
+        ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
         ctx.fillRect(item.x, item.y, item.w, item.h);
-        ctx.strokeStyle = '#e4ebe8';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#f0f6ff';
+        ctx.lineWidth = 1.2;
         ctx.strokeRect(item.x, item.y, item.w, item.h);
         ctx.restore();
       } else if (item.type === 'document') {
         ctx.save();
-        ctx.fillStyle = '#d4dcd8';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = 'rgba(240, 246, 255, 0.55)';
+        ctx.fillStyle = '#e2ecff';
         ctx.fillRect(item.x, item.y, item.w, item.h);
-        ctx.fillStyle = '#4c5955';
+        ctx.fillStyle = '#1e3a6a';
         ctx.fillRect(item.x + 4, item.y + 5, item.w - 8, 2);
         ctx.fillRect(item.x + 4, item.y + 10, item.w - 10, 2);
         ctx.fillRect(item.x + 4, item.y + 15, item.w - 7, 2);
@@ -3203,11 +3232,11 @@ class AtmosphereRenderer {
 
     const targetDarkness = isGameplay
       ? lightsOn
-        ? 0.24
+        ? 0.16
         : level?.limitedVisibility
-          ? 0.88
-          : 0.82
-      : 0.76;
+          ? 0.68
+          : 0.56
+      : 0.48;
     this.currentDarkness += (targetDarkness - this.currentDarkness) * Math.min(1, dt * 3.5);
 
     if (!this.flickerEnabled) {
@@ -3304,13 +3333,14 @@ class AtmosphereRenderer {
       player.render(ctx);
     }
 
-    // 5. Volumetric Flashlight Beam Tint (visible light cone in fog)
+    // 5. Volumetric Flashlight Beam Tint (luminous cyan-white glow in navy atmosphere)
     if (this.flashlightEnabled && isGameplay && player) {
-      const range = 330;
-      const spread = 0.42;
+      const range = 340;
+      const spread = 0.44;
       const tint = ctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, range);
-      tint.addColorStop(0, 'rgba(232, 242, 236, 0.11)');
-      tint.addColorStop(1, 'rgba(232, 242, 236, 0)');
+      tint.addColorStop(0, 'rgba(186, 230, 253, 0.22)');
+      tint.addColorStop(0.5, 'rgba(56, 189, 248, 0.08)');
+      tint.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.fillStyle = tint;
       ctx.beginPath();
       ctx.moveTo(player.x, player.y);
@@ -3450,6 +3480,78 @@ class AtmosphereRenderer {
 }
 
 /**
+ * Paper Pops / Confetti Celebration System for Level Completion & Final Escape.
+ */
+class ConfettiSystem {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas ? canvas.getContext('2d') : null;
+    this.particles = [];
+    this.colors = ['#38bdf8', '#34d399', '#facc15', '#f472b6', '#fb7185', '#f0f6ff'];
+  }
+
+  burst(count = 130) {
+    if (!this.canvas) return;
+    const origins = [
+      { x: this.canvas.width * 0.2, y: this.canvas.height * 0.72 },
+      { x: this.canvas.width * 0.5, y: this.canvas.height * 0.65 },
+      { x: this.canvas.width * 0.8, y: this.canvas.height * 0.72 },
+    ];
+    for (let i = 0; i < count; i += 1) {
+      const origin = origins[i % origins.length];
+      const angle = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.4;
+      const speed = 260 + Math.random() * 420;
+      this.particles.push({
+        x: origin.x,
+        y: origin.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        w: 6 + Math.random() * 7,
+        h: 4 + Math.random() * 5,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 12,
+        color: this.colors[i % this.colors.length],
+        life: 3.2 + Math.random() * 1.4,
+      });
+    }
+  }
+
+  clear() {
+    this.particles = [];
+    if (this.ctx && this.canvas) {
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+  }
+
+  updateAndRender(dt) {
+    if (!this.ctx || !this.canvas) return;
+    if (this.particles.length === 0) return;
+
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    const next = [];
+    for (const p of this.particles) {
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      p.vy += 460 * dt; // gravity
+      p.vx *= 0.992;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vRot * dt;
+
+      this.ctx.save();
+      this.ctx.globalAlpha = Math.min(1, p.life * 0.8);
+      this.ctx.translate(p.x, p.y);
+      this.ctx.rotate(p.rot);
+      this.ctx.fillStyle = p.color;
+      this.ctx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+      this.ctx.restore();
+      next.push(p);
+    }
+    this.particles = next;
+  }
+}
+
+/**
  * Main Engine coordinating Menu Screens, Settings, Level Selection, and Render Loop.
  */
 class LockedWardEngine {
@@ -3473,6 +3575,7 @@ class LockedWardEngine {
     this.enemy = new SecurityEntity(this.sound);
     this.hazards = new HazardSystem(this.sound, this.atmosphere);
     this.horrorEvents = new HorrorEventSystem(this.sound, this.atmosphere);
+    this.confetti = new ConfettiSystem(document.getElementById('confetti-canvas'));
 
     this.activeScreen = 'main-menu';
     this.gameState = 'MENU'; // 'MENU' | 'INTRO' | 'PLAYING' | 'PAUSED' | 'LEVEL_COMPLETE' | 'WIN' | 'LOSE'
@@ -3600,21 +3703,25 @@ class LockedWardEngine {
   }
 
   async init() {
-    await this.assets.loadManifest();
-    this._buildLevelGrid();
-    this._bindNavigation();
-    this._bindSettings();
-    this._applySettings();
-    this._syncLevelUI();
-    this.showScreen('main-menu');
+    try {
+      await this.assets.loadManifest();
+      this._buildLevelGrid();
+      this._bindNavigation();
+      this._bindSettings();
+      this._applySettings();
+      this._syncLevelUI();
+      this.showScreen('main-menu');
 
-    const boot = document.getElementById('boot-screen');
-    if (boot) {
-      setTimeout(() => boot.classList.add('is-done'), 380);
+      this.lastFrameTime = performance.now();
+      requestAnimationFrame((ts) => this._loop(ts));
+    } catch (error) {
+      console.error('[LOCKED WARD] Engine init fallback:', error);
+    } finally {
+      const boot = document.getElementById('boot-screen');
+      if (boot) {
+        setTimeout(() => boot.classList.add('is-done'), 320);
+      }
     }
-
-    this.lastFrameTime = performance.now();
-    requestAnimationFrame((ts) => this._loop(ts));
   }
 
   _loadSettings() {
@@ -4017,6 +4124,7 @@ class LockedWardEngine {
     const level = this.levels.getCurrentLevel();
     this.addScore(500);
     this.sound.playLevelCompleteCue();
+    this.confetti.burst(140);
     this.completedLevels.add(level.id);
     this.progress.recordLevelComplete(level.id, this.score);
     this._buildLevelGrid();
@@ -4057,6 +4165,8 @@ class LockedWardEngine {
     this.gameState = 'WIN';
     const level = this.levels.getCurrentLevel();
     this.addScore(1000);
+    this.sound.playVictoryCue();
+    this.confetti.burst(180);
     this.completedLevels.add(level.id);
     this.progress.recordLevelComplete(level.id, this.score);
     this._buildLevelGrid();
@@ -4362,8 +4472,6 @@ class LockedWardEngine {
     this._ui.hudInventory?.classList.toggle('is-hidden', !inGameplay);
     this._ui.hudRunStats?.classList.toggle('is-hidden', !inGameplay);
     this._ui.btnPauseGame?.classList.toggle('is-hidden', !inGameplay);
-    if (inGameplay) {
-      this.canvas.focus();
     if (!inGameplay) {
       this.gameState = screenName === 'intro' ? 'INTRO' : 'MENU';
       this.togglePause(false);
@@ -4373,6 +4481,7 @@ class LockedWardEngine {
       this._ui.tutorialGuide?.classList.add('is-hidden');
     } else {
       this.gameState = 'PLAYING';
+      this.canvas.focus();
     }
   }
 
@@ -4515,6 +4624,7 @@ class LockedWardEngine {
       this.enemy,
       this.hazards
     );
+    this.confetti.updateAndRender(dt);
     this._updateFPS(dt);
 
     requestAnimationFrame((ts) => this._loop(ts));
